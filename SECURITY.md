@@ -1,0 +1,61 @@
+# Security policy
+
+## Reporting a vulnerability
+
+Please **do not open a public issue** for security problems. Report them privately through GitHub's
+[private vulnerability reporting](https://github.com/JSP-IT/meeting-minutes/security/advisories/new) for this
+repository. Include the affected version, a description and, if possible, steps to reproduce.
+
+We aim to acknowledge reports within 5 business days and will agree on a fix and disclosure timeline with you.
+
+## Supported versions
+
+| Version | Supported |
+| --- | --- |
+| 0.1.x | Yes |
+
+## Scope
+
+Of particular interest: authentication or authorization bypass (including role escalation and access to meetings
+without signing in), session fixation or theft, cross-site request forgery, cross-site scripting (including
+through exported Markdown or PDF), SQL injection, information disclosure in error messages or logs, and denial of
+service through a single request.
+
+## How the application protects meeting data
+
+- **Authentication:** every API endpoint except health, sign-in and first-run setup requires a session.
+  Passwords are hashed with scrypt and a per-password salt. Failed sign-ins are rate-limited per IP and per
+  account.
+- **Sessions:** 256-bit random tokens in an `HttpOnly`, `SameSite=Strict` cookie (`Secure` when
+  `COOKIE_SECURE=true`, the default in production). The database stores only a SHA-256 hash of the token.
+  Sessions expire after inactivity (`SESSION_IDLE_MINUTES`) and a maximum age (`SESSION_MAX_HOURS`), and are
+  revoked when a user is disabled, their role changes or their password is reset.
+- **Authorization:** roles (viewer, editor, administrator) are checked on the server for every request. There is
+  always at least one active administrator.
+- **CSRF:** state-changing requests must carry `X-Requested-With: meeting-minutes`. Browsers cannot add this header
+  to cross-site requests without a CORS preflight, which the server does not allow.
+- **Input validation:** all request bodies, query strings and route parameters are validated with Zod (types,
+  lengths, real calendar dates, times, ids, no control characters). SQL uses bound parameters only.
+- **Output:** React escapes all text; the Markdown export escapes Markdown and HTML syntax in user text. A strict
+  Content-Security-Policy forbids inline scripts and styles, framing and third-party resources.
+- **Storage:** the SQLite file is created with `0600` permissions. Nothing is sent to external services.
+
+## Deployment recommendations
+
+- Serve the application only over HTTPS (for example behind Caddy, nginx or Traefik) and set
+  `COOKIE_SECURE=true`. Set `TRUST_PROXY=true` only when a trusted proxy sets `X-Forwarded-For`.
+- Do not expose the container port directly to the internet; the example `docker-compose.yml` binds to
+  `127.0.0.1`.
+- Complete the first-run setup immediately after deployment, or set `ADMIN_EMAIL` and `ADMIN_PASSWORD` so that
+  no one else can claim the administrator account. Remove the variables after the first start.
+- Never use the sample data accounts (`*@example.com`) in production.
+- Keep the database and its backups on encrypted storage and restrict who can read them. SQLite does not encrypt
+  the file itself.
+- Keep Node.js and the container base image up to date.
+
+## Known limitations
+
+- The login rate limiter is in memory and per process; it resets on restart and is not shared between instances.
+  The application is designed to run as a single instance.
+- There is no multi-factor authentication or single sign-on in v0.1.0.
+- There is no per-meeting access control: every signed-in user can read every meeting.
