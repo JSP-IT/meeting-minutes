@@ -1,0 +1,208 @@
+import { z } from 'zod';
+import { MIN_PASSWORD_LENGTH } from './auth/password.ts';
+
+/** Trimmed text with a maximum length. Control characters other than tab/newline are rejected. */
+const text = (max: number) =>
+  z
+    .string()
+    .max(max * 2) // pre-trim guard
+    .transform((s) => s.trim())
+    .pipe(
+      z
+        .string()
+        .max(max)
+        .refine((s) => !/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/.test(s), 'Contains control characters'),
+    );
+const requiredText = (max: number) => text(max).pipe(z.string().min(1, 'Required'));
+
+export const isoDate = z
+  .string()
+  .regex(/^\d{4}-\d{2}-\d{2}$/, 'Expected YYYY-MM-DD')
+  .refine((s) => {
+    const d = new Date(`${s}T00:00:00Z`);
+    return !Number.isNaN(d.getTime()) && d.toISOString().startsWith(s);
+  }, 'Invalid date');
+
+export const time = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'Expected HH:MM');
+
+export const id = z.coerce.number().int().positive().max(Number.MAX_SAFE_INTEGER);
+export const idParams = z.object({ id });
+
+export const locale = z.enum(['en', 'fi']);
+export const role = z.enum(['admin', 'editor', 'viewer']);
+export const email = z
+  .string()
+  .trim()
+  .max(254)
+  .pipe(z.email('Invalid email address'))
+  .transform((s) => s.toLowerCase());
+export const password = z
+  .string()
+  .min(MIN_PASSWORD_LENGTH, `At least ${MIN_PASSWORD_LENGTH} characters`)
+  .max(256);
+
+export const setupBody = z.object({
+  name: requiredText(120),
+  email,
+  password,
+  organizationName: text(160).default(''),
+  locale: locale.default('en'),
+});
+
+export const loginBody = z.object({
+  email: z.string().trim().max(254).toLowerCase(),
+  password: z.string().max(256),
+});
+
+export const profileBody = z.object({
+  name: requiredText(120).optional(),
+  locale: locale.optional(),
+});
+
+export const changePasswordBody = z.object({
+  currentPassword: z.string().max(256),
+  newPassword: password,
+});
+
+export const createUserBody = z.object({
+  name: requiredText(120),
+  email,
+  password,
+  role,
+  locale: locale.default('en'),
+});
+
+export const updateUserBody = z.object({
+  name: requiredText(120).optional(),
+  role: role.optional(),
+  locale: locale.optional(),
+  disabled: z.boolean().optional(),
+  password: password.optional(),
+});
+
+export const settingsBody = z.object({
+  organizationName: text(160),
+});
+
+export const meetingStatus = z.enum(['planned', 'held', 'cancelled']);
+
+export const meetingBody = z
+  .object({
+    title: requiredText(200),
+    meetingDate: isoDate,
+    startTime: time.nullable().default(null),
+    endTime: time.nullable().default(null),
+    location: text(200).default(''),
+    description: text(4000).default(''),
+    notes: text(50_000).default(''),
+    status: meetingStatus.default('planned'),
+  })
+  .refine((m) => !m.startTime || !m.endTime || m.endTime > m.startTime, {
+    message: 'End time must be after start time',
+    path: ['endTime'],
+  });
+
+export const createMeetingBody = meetingBody.and(
+  z.object({ templateId: id.nullable().optional() }),
+);
+
+export const agendaBody = z.object({
+  items: z
+    .array(
+      z.object({
+        id: id.optional(),
+        title: requiredText(300),
+        presenter: text(120).default(''),
+        durationMinutes: z.number().int().min(1).max(1440).nullable().default(null),
+        notes: text(20_000).default(''),
+      }),
+    )
+    .max(100),
+});
+
+export const attendance = z.enum(['invited', 'present', 'absent', 'excused']);
+export const participantsBody = z.object({
+  items: z
+    .array(
+      z.object({
+        id: id.optional(),
+        name: requiredText(120),
+        email: z.union([z.literal(''), email]).default(''),
+        role: text(80).default(''),
+        attendance: attendance.default('invited'),
+        userId: id.nullable().default(null),
+      }),
+    )
+    .max(200),
+});
+
+export const decisionsBody = z.object({
+  items: z
+    .array(
+      z.object({
+        id: id.optional(),
+        text: requiredText(4000),
+        agendaItemId: id.nullable().default(null),
+      }),
+    )
+    .max(200),
+});
+
+export const actionStatus = z.enum(['open', 'in_progress', 'done']);
+export const actionBody = z.object({
+  title: requiredText(300),
+  description: text(4000).default(''),
+  assigneeName: text(120).default(''),
+  assigneeUserId: id.nullable().default(null),
+  dueDate: isoDate.nullable().default(null),
+  status: actionStatus.default('open'),
+  agendaItemId: id.nullable().default(null),
+});
+/** Partial update: only the fields present are changed (no defaults, unlike actionBody). */
+export const actionPatchBody = z.object({
+  title: requiredText(300).optional(),
+  description: text(4000).optional(),
+  assigneeName: text(120).optional(),
+  assigneeUserId: id.nullable().optional(),
+  dueDate: isoDate.nullable().optional(),
+  status: actionStatus.optional(),
+  agendaItemId: id.nullable().optional(),
+});
+
+export const actionsQuery = z.object({
+  status: z.enum(['all', 'open', 'in_progress', 'done', 'overdue', 'pending']).default('pending'),
+  assignee: z.enum(['me', 'any']).default('any'),
+  q: text(200).default(''),
+  meetingId: id.optional(),
+});
+
+export const meetingsQuery = z.object({
+  q: text(200).default(''),
+  status: z.enum(['any', 'planned', 'held', 'cancelled']).default('any'),
+  from: isoDate.optional(),
+  to: isoDate.optional(),
+  archived: z.enum(['exclude', 'include', 'only']).default('exclude'),
+  page: z.coerce.number().int().min(1).max(10_000).default(1),
+  pageSize: z.coerce.number().int().min(1).max(100).default(25),
+});
+
+export const templateBody = z.object({
+  name: requiredText(120),
+  description: text(1000).default(''),
+  defaultTitle: text(200).default(''),
+  defaultLocation: text(200).default(''),
+  durationMinutes: z.number().int().min(5).max(1440).default(60),
+  agenda: z
+    .array(
+      z.object({
+        title: requiredText(300),
+        durationMinutes: z.number().int().min(1).max(1440).nullable().default(null),
+      }),
+    )
+    .max(100)
+    .default([]),
+});
+
+export const exportQuery = z.object({
+  lang: locale.optional(),
+});

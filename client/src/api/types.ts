@@ -1,0 +1,122 @@
+export type Role = 'admin' | 'editor' | 'viewer';
+export type Locale = 'en' | 'fi';
+export type MeetingStatus = 'planned' | 'held' | 'cancelled';
+export type Attendance = 'invited' | 'present' | 'absent' | 'excused';
+export type ActionStatus = 'open' | 'in_progress' | 'done';
+export type ActionState = ActionStatus | 'overdue';
+
+export interface User {
+  id: number;
+  email: string;
+  name: string;
+  role: Role;
+  locale: Locale;
+}
+
+export interface AuthStatus {
+  setupRequired: boolean;
+  user: User | null;
+  organizationName?: string;
+}
+
+export interface MeetingSummary {
+  id: number;
+  title: string;
+  meetingDate: string;
+  startTime: string | null;
+  endTime: string | null;
+  location: string;
+  status: MeetingStatus;
+  archivedAt: string | null;
+  openActions: number;
+  decisionCount: number;
+  updatedAt: string;
+}
+
+export interface AgendaItem {
+  id?: number;
+  title: string;
+  presenter: string;
+  durationMinutes: number | null;
+  notes: string;
+}
+
+export interface Participant {
+  id?: number;
+  name: string;
+  email: string;
+  role: string;
+  attendance: Attendance;
+  userId: number | null;
+}
+
+export interface Decision {
+  id?: number;
+  text: string;
+  agendaItemId: number | null;
+}
+
+export interface ActionItem {
+  id: number;
+  meetingId: number;
+  meetingTitle: string;
+  meetingDate: string;
+  agendaItemId: number | null;
+  title: string;
+  description: string;
+  assigneeName: string;
+  assigneeUserId: number | null;
+  dueDate: string | null;
+  status: ActionStatus;
+  state: ActionState;
+  completedAt: string | null;
+}
+
+export interface MeetingDetail {
+  id: number;
+  title: string;
+  meetingDate: string;
+  startTime: string | null;
+  endTime: string | null;
+  location: string;
+  description: string;
+  notes: string;
+  status: MeetingStatus;
+  archivedAt: string | null;
+  templateId: number | null;
+  updatedAt: string;
+  agenda: (AgendaItem & { id: number })[];
+  participants: (Participant & { id: number })[];
+  decisions: (Decision & { id: number })[];
+  actions: ActionItem[];
+}
+
+export interface Template {
+  id: number;
+  name: string;
+  description: string;
+  defaultTitle: string;
+  defaultLocation: string;
+  durationMinutes: number;
+  agenda: { title: string; durationMinutes: number | null }[];
+}
+
+export interface Dashboard {
+  today: string;
+  upcoming: MeetingSummary[];
+  stats: { open: number; inProgress: number; overdue: number; dueThisWeek: number; completedLast30Days: number; mine: number };
+  overdue: ActionItem[];
+  myActions: ActionItem[];
+  recentDecisions: { id: number; text: string; meetingId: number; meetingTitle: string; meetingDate: string }[];
+}
+
+export interface DirectoryUser {
+  id: number;
+  name: string;
+  email: string;
+}
+
+export interface ManagedUser extends User {
+  disabled: boolean;
+  createdAt: string;
+}

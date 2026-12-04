@@ -1,5 +1,299 @@
 # Meeting Minutes
 
-Lightweight, self-hosted meeting minutes and decision tracking for small and medium-sized businesses.
+[![CI](https://github.com/JSP-IT/meeting-minutes/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/JSP-IT/meeting-minutes/actions/workflows/ci.yml)
+[![Release](https://img.shields.io/github/v/release/JSP-IT/meeting-minutes)](https://github.com/JSP-IT/meeting-minutes/releases)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
-Work in progress. See the open pull request for the first version.
+A lightweight, self-hosted application for **meeting minutes, decisions and action items**, built for small and
+medium-sized businesses. Plan a meeting from a template, write the minutes during the meeting, record decisions,
+assign action items with deadlines, follow them through to completion and export clean minutes as **PDF** or
+**Markdown**. The interface is available in **Finnish and English**, in light and dark themes.
+
+Everything runs on your own server with a single SQLite file. No external AI services, paid APIs or telemetry.
+
+![Dashboard with upcoming meetings, open and overdue action items and recent decisions](docs/screenshots/dashboard.png)
+
+> **Status: v0.1.0.** First release. See the [changelog](CHANGELOG.md).
+
+## Contents
+
+- [Features](#features)
+- [Screenshots](#screenshots)
+- [Quick start](#quick-start)
+- [Usage](#usage)
+- [Configuration](#configuration)
+- [Roles and permissions](#roles-and-permissions)
+- [Architecture](#architecture)
+- [Security](#security)
+- [Backup and restore](#backup-and-restore)
+- [Development](#development)
+- [License](#license)
+
+## Features
+
+- **Meetings**: create, edit, duplicate, archive and restore meetings with date, time, location, purpose and status
+  (planned, held, cancelled).
+- **Agendas and minutes**: ordered agenda items with presenter, duration and discussion notes, plus general notes.
+- **Participants**: invite people (users or external guests) and record attendance: present, absent, excused.
+- **Decisions**: numbered decisions, optionally linked to the agenda item they were made under.
+- **Action items**: a responsible person (a user or anyone by name), deadline, status (open, in progress, done) and
+  details. Items past their deadline are shown as **overdue** automatically.
+- **Tracking**: one list of action items across all meetings, filterable by pending, overdue, completed or "only
+  mine", with search.
+- **Search and filters**: find meetings by title, location, agenda, minutes, decisions or participant names, and
+  filter by status, date range and archive state.
+- **Templates**: reusable agendas for recurring meetings (weekly team meeting, board meeting, steering group…).
+- **Exports**: professional PDF minutes (A4, page numbers, organization name) and Markdown, in Finnish or English.
+- **Dashboard**: upcoming meetings for the next two weeks, open, overdue and due-soon action items, your own
+  action items and the latest decisions.
+- **Localization**: Finnish and English user interface and exports; each user picks their language.
+- **Accessibility**: semantic HTML, labelled form controls with linked hints and errors, keyboard-operable tabs,
+  visible focus, status shown with text and icon (never colour alone), skip link, reduced-motion support.
+- **Responsive**: works on phones, tablets and desktops, with a collapsible navigation menu on small screens.
+- **Security**: sign-in with scrypt-hashed passwords, roles, CSRF protection, strict Content-Security-Policy,
+  input validation on every endpoint. See [Security](#security).
+
+## Screenshots
+
+| | |
+|---|---|
+| ![Sign-in page](docs/screenshots/sign-in.png) | ![Meeting list with search and filters](docs/screenshots/meetings.png) |
+| Sign-in | Meetings with search and filters |
+| ![Agenda and minutes editor](docs/screenshots/meeting-agenda.png) | ![Decisions of a meeting](docs/screenshots/meeting-decisions.png) |
+| Agenda and minutes | Decisions |
+| ![Action items of a meeting](docs/screenshots/meeting-actions.png) | ![All action items with filters](docs/screenshots/action-items.png) |
+| Action items of a meeting | All action items |
+| ![New meeting from a template](docs/screenshots/new-meeting.png) | ![Templates in dark theme, Finnish](docs/screenshots/templates-dark-fi.png) |
+| New meeting from a template | Templates (dark theme, Finnish) |
+| ![Dashboard in dark theme, Finnish](docs/screenshots/dashboard-dark-fi.png) | ![Action items on a phone](docs/screenshots/mobile-actions.png) |
+| Dashboard (dark theme, Finnish) | Mobile |
+
+## Quick start
+
+### With Docker
+
+```bash
+git clone https://github.com/JSP-IT/meeting-minutes.git
+cd meeting-minutes
+docker compose up -d --build
+```
+
+Open <http://localhost:3000>. On the first visit the app asks you to create the first administrator account.
+The database lives in the `meeting-minutes-data` volume.
+
+To try it with sample data instead (three demo users, templates and meetings), load it before creating any
+account:
+
+```bash
+docker compose exec meeting-minutes node dist/seed-cli.js
+```
+
+### From source (Node.js 24 or later)
+
+```bash
+npm ci
+npm run build
+npm run seed     # optional: sample data, see below
+npm start        # http://127.0.0.1:3000
+```
+
+### From a release archive
+
+Download `meeting-minutes-vX.Y.Z.tar.gz` from [Releases](https://github.com/JSP-IT/meeting-minutes/releases), check
+it against `SHA256SUMS`, then:
+
+```bash
+tar xzf meeting-minutes-v0.1.0.tar.gz && cd meeting-minutes-v0.1.0
+npm ci --omit=dev --workspace=server
+cd server && NODE_ENV=production COOKIE_SECURE=false node dist/index.js
+```
+
+### Sample data
+
+`npm run seed` loads a fictional facility-services company with templates, past meetings (with minutes, decisions
+and completed, open and overdue action items) and upcoming meetings. Dates are relative to today.
+
+| Account | Password | Role |
+|---|---|---|
+| `admin@example.com` | `admin-demo-2026` | Administrator (Finnish UI) |
+| `editor@example.com` | `editor-demo-2026` | Editor |
+| `viewer@example.com` | `viewer-demo-2026` | Viewer |
+
+The seed refuses to run on a database that already has users. **Do not use the sample accounts in production.**
+
+## Usage
+
+A typical meeting from start to finish:
+
+1. **Plan.** *Meetings → New meeting*, pick a template (or blank), set the date, time and location.
+2. **Invite.** On the *Participants* tab, add users from the list or type in external guests.
+3. **Write the minutes.** During the meeting, write notes under each agenda item on *Agenda & minutes* and mark
+   attendance. Tabs with unsaved changes are marked with a dot, and the browser warns before you leave the page.
+4. **Record decisions.** On *Decisions*, write each decision and optionally link it to its agenda item.
+5. **Assign action items.** On *Action items*, give each task a responsible person and a deadline.
+6. **Close.** Set the meeting status to *Held* and export the minutes: choose the language and click **PDF** or
+   **Markdown**.
+7. **Follow up.** The dashboard and *Action items* show what is open and overdue. Tick an item when it is done.
+8. **Next meeting.** *Duplicate* copies the agenda and participant list (not the minutes, decisions or actions) to a
+   new planned meeting.
+
+### Using the API
+
+The web client uses a JSON API that you can also script against. Sign in to get a session cookie; every
+state-changing request must include the header `X-Requested-With: meeting-minutes`.
+
+```bash
+H='X-Requested-With: meeting-minutes'
+curl -c jar -H "$H" -H 'Content-Type: application/json' \
+  -d '{"email":"editor@example.com","password":"editor-demo-2026"}' http://localhost:3000/api/auth/login
+
+# Create a meeting and add an action item
+curl -b jar -H "$H" -H 'Content-Type: application/json' \
+  -d '{"title":"Weekly team meeting","meetingDate":"2026-06-12","startTime":"09:00","endTime":"09:45"}' \
+  http://localhost:3000/api/meetings
+curl -b jar -H "$H" -H 'Content-Type: application/json' \
+  -d '{"title":"Book the venue","assigneeName":"Mikko","dueDate":"2026-06-20"}' \
+  http://localhost:3000/api/meetings/1/actions
+
+# Overdue items and a Finnish PDF
+curl -b jar 'http://localhost:3000/api/actions?status=overdue'
+curl -b jar -o minutes.pdf 'http://localhost:3000/api/meetings/1/export.pdf?lang=fi'
+```
+
+All endpoints are listed in [docs/api.md](docs/api.md).
+
+## Configuration
+
+All settings are environment variables; see [.env.example](.env.example).
+
+| Variable | Default | Description |
+|---|---|---|
+| `HOST` | `127.0.0.1` (`0.0.0.0` in production) | Address to listen on |
+| `PORT` | `3000` | Port |
+| `DATABASE_PATH` | `./data/meeting-minutes.db` | SQLite database file, created on first start |
+| `CLIENT_DIR` | `../client/dist` | Built web client to serve; empty to serve the API only |
+| `COOKIE_SECURE` | `true` when `NODE_ENV=production` | Mark the session cookie `Secure` (requires HTTPS) |
+| `TRUST_PROXY` | `false` | Trust `X-Forwarded-*` headers from a reverse proxy |
+| `SESSION_IDLE_MINUTES` | `480` | Sign out after this much inactivity |
+| `SESSION_MAX_HOURS` | `168` | Maximum session length |
+| `ADMIN_EMAIL`, `ADMIN_PASSWORD`, `ADMIN_NAME` | – | Create the first administrator on start-up (only when there are no users) |
+| `TZ` | system | Time zone that decides when an action item becomes overdue |
+| `LOG_LEVEL` | `info` | `fatal`, `error`, `warn`, `info`, `debug` |
+
+Administrators set the **organization name** shown on exported minutes under *Settings*.
+
+**Production checklist:** serve over HTTPS through a reverse proxy (Caddy, nginx, Traefik), set
+`COOKIE_SECURE=true` and `TRUST_PROXY=true`, set `TZ`, keep the database on an encrypted disk and take backups.
+
+## Roles and permissions
+
+| | Viewer | Editor | Administrator |
+|---|:-:|:-:|:-:|
+| View meetings, decisions, action items, templates; export PDF/Markdown | ✓ | ✓ | ✓ |
+| Create, edit, duplicate and archive meetings; edit agendas, minutes, decisions | | ✓ | ✓ |
+| Create, update and complete action items; manage templates | | ✓ | ✓ |
+| Delete meetings | | | ✓ |
+| Manage users and roles, set organization name | | | ✓ |
+
+The server enforces these permissions; the interface only hides what a user cannot do.
+
+## Architecture
+
+```mermaid
+flowchart LR
+  B[Browser<br/>React SPA] -- "JSON over HTTPS<br/>session cookie + CSRF header" --> S[Node.js server<br/>Fastify]
+  S --> V[Zod validation]
+  S --> A[Auth: sessions, roles,<br/>rate limiting]
+  S --> M[Meeting service]
+  M --> D[(SQLite<br/>node:sqlite)]
+  S --> E[Exports:<br/>PDF pdfkit / Markdown]
+```
+
+- **Client** (`client/`): React 19 single-page app built with Vite. React Router for navigation, a small typed
+  i18n layer (`client/src/i18n`), CSS custom properties for the light and dark themes, lucide icons. No inline
+  styles or scripts, so it runs under a strict Content-Security-Policy.
+- **Server** (`server/`): Node.js 24 with Fastify. Each route validates its input with Zod, checks the role and
+  calls `MeetingService`/`TemplateService`, which use prepared SQL statements on the built-in `node:sqlite`
+  module (no native add-ons). The server also serves the built client.
+- **Database**: one SQLite file in WAL mode with foreign keys on. Schema changes are numbered SQL files in
+  `server/src/db/migrations`, applied automatically at start-up, each in a transaction, and recorded in
+  `schema_migrations`.
+- **Exports**: Markdown is generated with escaping of user text; PDFs are drawn with pdfkit using the built-in
+  Helvetica fonts, which cover Finnish characters and the euro sign.
+
+```
+meeting-minutes/
+├── client/            React web client (Vite)
+│   ├── src/pages/     Dashboard, meetings, meeting editor, actions, templates, users, settings
+│   ├── src/i18n/      English and Finnish messages
+│   └── test/          Component and page tests (Vitest, Testing Library)
+├── server/            Fastify API and static file server
+│   ├── src/db/        SQLite connection and migrations
+│   ├── src/routes/    HTTP routes
+│   ├── src/services/  Meetings, agendas, decisions, action items, templates
+│   ├── src/export/    PDF and Markdown renderers
+│   └── test/          Unit and integration tests
+├── scripts/           License check, screenshots, build helpers
+└── docs/              API reference, dependency licenses, screenshots
+```
+
+**Data model:** `meetings` have `agenda_items`, `participants`, `decisions` and `action_items`. Decisions and
+action items can point to an agenda item. `templates` have `template_agenda_items`. `users` and `sessions` handle
+sign-in; `settings` holds the organization name. Whether an action item is overdue is computed from its deadline
+and the server's current date, not stored.
+
+## Security
+
+- Passwords are hashed with scrypt (N=2¹⁷, r=8, p=1) and a random salt; minimum length 10 characters.
+- Sessions use a random 256-bit token in an `HttpOnly`, `SameSite=Strict` cookie (`Secure` in production). Only
+  the token's SHA-256 hash is stored. Sessions expire after inactivity and after a maximum age, and end when a
+  user is disabled, their role changes or their password is reset.
+- Failed sign-ins are rate-limited per IP address and per account. Unknown accounts take as long to check as
+  real ones.
+- Every state-changing request needs the `X-Requested-With: meeting-minutes` header, which browsers cannot send
+  cross-site without CORS (not enabled), on top of the `SameSite=Strict` cookie.
+- All input is validated (types, lengths, dates, times, ids, control characters); SQL uses bound parameters only;
+  search wildcards are escaped.
+- Strict security headers: Content-Security-Policy without inline scripts or styles, `X-Frame-Options: DENY`,
+  `nosniff`, `Referrer-Policy: no-referrer`, HSTS when cookies are `Secure`; API responses are `no-store`.
+- The database file is created with `0600` permissions. Meeting data never leaves your server.
+
+See [SECURITY.md](SECURITY.md) for how to report a vulnerability and the deployment recommendations.
+
+## Backup and restore
+
+The whole state is the SQLite database. Back it up while the app runs with SQLite's online backup:
+
+```bash
+sqlite3 data/meeting-minutes.db ".backup 'backup-$(date +%F).db'"
+# Docker (writes /data/backup.db inside the volume):
+docker compose exec meeting-minutes node -e "new (require('node:sqlite').DatabaseSync)('/data/meeting-minutes.db').exec(\"VACUUM INTO '/data/backup.db'\")"
+```
+
+To restore, stop the app and replace the database file (remove any `-wal` and `-shm` files next to it).
+Backups contain confidential meeting data: store them encrypted.
+
+## Development
+
+```bash
+npm ci
+npm run dev        # API on :3000 (watch mode) and Vite on :5173 with an /api proxy
+npm test           # server and client tests
+npm run lint
+npm run typecheck
+npm run licenses   # production dependency license check
+```
+
+- Server tests (`server/test`): unit tests for validation, dates, passwords, exports and migrations, and
+  integration tests that drive the HTTP API end to end, including the full acceptance flow (create a meeting,
+  record decisions, assign and complete action items, export PDF and Markdown), roles, sessions and CSRF.
+- Client tests (`client/test`): translations, accessible components and page behaviour with a mocked API.
+- Screenshots: `npm run seed && npm start`, then `node scripts/screenshots.mjs http://localhost:3000` (uses an
+  installed Edge or Chrome through `playwright-core`).
+
+Contributions are welcome. See [CONTRIBUTING.md](CONTRIBUTING.md).
+
+## License
+
+[MIT](LICENSE). All production dependencies use MIT-compatible licenses (MIT, ISC, BSD-3-Clause, BlueOak-1.0.0);
+CI checks this on every change. See [docs/dependency-licenses.md](docs/dependency-licenses.md).
