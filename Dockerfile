@@ -1,7 +1,7 @@
 # syntax=docker/dockerfile:1
 
 # 1. Build the web client and the server.
-FROM node:24-alpine AS build
+FROM node:25-alpine AS build
 WORKDIR /app
 COPY package.json package-lock.json ./
 COPY server/package.json server/
@@ -14,7 +14,7 @@ COPY client ./client
 RUN npm run build
 
 # 2. Runtime dependencies of the server only (the client is bundled into client/dist).
-FROM node:24-alpine AS deps
+FROM node:25-alpine AS deps
 WORKDIR /app
 COPY package.json package-lock.json ./
 COPY server/package.json server/
@@ -22,7 +22,7 @@ COPY client/package.json client/
 RUN npm ci --omit=dev --workspace=server --no-audit --no-fund
 
 # 3. Runtime image.
-FROM node:24-alpine
+FROM node:25-alpine
 ENV NODE_ENV=production \
     HOST=0.0.0.0 \
     PORT=3000 \
