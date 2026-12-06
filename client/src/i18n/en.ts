@@ -60,6 +60,7 @@ export const en = {
   'auth.welcome': 'Welcome back',
   'auth.welcomeText': 'Sign in to review meetings, record decisions and follow up on action items.',
   'auth.sessionExpired': 'Your session has ended. Please sign in again.',
+  'auth.signedOut': 'You have signed out.',
   'auth.sso': 'Sign in with single sign-on',
   'auth.ssoNamed': 'Sign in with {name}',
   'auth.ssoText': 'Sign in with your organization’s account.',
