@@ -6,6 +6,30 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-06
+
+Single sign-on and JSP Business Suite integration.
+
+### Added
+
+- Single sign-on with any OpenID Connect provider (`OIDC_ISSUER`, `OIDC_CLIENT_ID`, `OIDC_CLIENT_SECRET`,
+  `PUBLIC_URL`): the authorization code flow with PKCE, a single sign-on button on the sign-in page and sign-out at
+  the provider. People are linked to users by the provider's subject or by a verified email address, or created at
+  their first sign-in, and get their role (`viewer`, `editor` or `admin`) from the provider's client roles.
+- `AUTH_LOCAL_LOGIN=false` for single sign-on only: no password sign-in, first-run setup, password changes or
+  adding users in the app, and no `ADMIN_EMAIL` needed.
+- `GET /api/suite/summary` for the JSP Business Suite dashboard: planned meetings in the next 7 days, the
+  person's own open and overdue action items and all overdue action items.
+- `SUITE_URL` shows a link back to the suite dashboard.
+- Container images for `linux/amd64` and `linux/arm64` on GitHub Container Registry
+  (`ghcr.io/jsp-it/meeting-minutes`).
+
+### Changed
+
+- The database gets a column for the single sign-on subject of users and the ID token of sessions (migration 2,
+  applied automatically).
+- The Docker image builds on the build machine's platform and needs no emulation for other platforms.
+
 ## [0.1.0] - 2026-12-05
 
 First release.
@@ -31,5 +55,6 @@ First release.
 - Unit, integration and component tests; GitHub Actions CI with lint, type check, tests, build, license check,
   dependency audit and Docker smoke test; tag-triggered release workflow.
 
-[Unreleased]: https://github.com/JSP-IT/meeting-minutes/compare/v0.1.0...HEAD
+[Unreleased]: https://github.com/JSP-IT/meeting-minutes/compare/v0.2.0...HEAD
+[0.2.0]: https://github.com/JSP-IT/meeting-minutes/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/JSP-IT/meeting-minutes/releases/tag/v0.1.0

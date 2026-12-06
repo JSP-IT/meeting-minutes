@@ -11,8 +11,8 @@ export interface TestApp {
   clock: { now: Date };
 }
 
-export async function makeApp(now = new Date('2026-06-10T09:00:00')): Promise<TestApp> {
-  const config: Config = { ...loadConfig({ NODE_ENV: 'test' }), databasePath: ':memory:', clientDir: null, cookieSecure: false };
+export async function makeApp(now = new Date('2026-06-10T09:00:00'), overrides: Partial<Config> = {}): Promise<TestApp> {
+  const config: Config = { ...loadConfig({ NODE_ENV: 'test' }), databasePath: ':memory:', clientDir: null, cookieSecure: false, ...overrides };
   const db = openDatabase(':memory:');
   const clock = { now };
   const app = await buildApp({ config, db, now: () => clock.now });
@@ -22,6 +22,7 @@ export async function makeApp(now = new Date('2026-06-10T09:00:00')): Promise<Te
 /** A tiny HTTP client that keeps the session cookie and sends the CSRF header, like the web client. */
 export class Client {
   cookie = '';
+  userId = 0;
   private readonly app: FastifyInstance;
 
   constructor(app: FastifyInstance) {
@@ -73,6 +74,7 @@ export async function userClient(app: FastifyInstance, admin: Client, role: 'adm
   const res = await admin.post('/api/users', { name: `${role} user`, email, password, role });
   if (res.statusCode !== 201) throw new Error(`create user failed: ${res.body}`);
   const c = new Client(app);
+  c.userId = (JSON.parse(res.body) as { id: number }).id;
   const login = await c.post('/api/auth/login', { email, password });
   if (login.statusCode !== 200) throw new Error(`login failed: ${login.body}`);
   return c;

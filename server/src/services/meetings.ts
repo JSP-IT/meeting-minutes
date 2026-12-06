@@ -683,6 +683,27 @@ export class MeetingService {
     };
   }
 
+  /**
+   * Counts for the JSP Business Suite summary. They match the meeting and action item lists the summary links to:
+   * planned meetings in the next `days` days, and open action items (not done) that are the user's, the user's and
+   * overdue, and overdue.
+   */
+  suiteCounts(currentUserId: number, days: number): { upcoming: number; mine: number; mineOverdue: number; overdue: number } {
+    const today = this.today();
+    const row = this.db
+      .prepare(
+        `SELECT
+           (SELECT COUNT(*) FROM meetings m
+             WHERE m.archived_at IS NULL AND m.status = 'planned' AND m.meeting_date BETWEEN ? AND ?) AS upcoming,
+           (SELECT COUNT(*) FROM action_items a WHERE a.status <> 'done' AND a.assignee_user_id = ?) AS mine,
+           (SELECT COUNT(*) FROM action_items a
+             WHERE a.status <> 'done' AND a.due_date < ? AND a.assignee_user_id = ?) AS mine_overdue,
+           (SELECT COUNT(*) FROM action_items a WHERE a.status <> 'done' AND a.due_date < ?) AS overdue`,
+      )
+      .get(today, addDays(today, days), currentUserId, today, currentUserId, today) as Record<string, number>;
+    return { upcoming: row.upcoming ?? 0, mine: row.mine ?? 0, mineOverdue: row.mine_overdue ?? 0, overdue: row.overdue ?? 0 };
+  }
+
   recentDecisions(limit: number): { id: number; text: string; meetingId: number; meetingTitle: string; meetingDate: string }[] {
     return (
       this.db
