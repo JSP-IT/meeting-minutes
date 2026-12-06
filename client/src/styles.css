@@ -176,6 +176,9 @@ a:hover {
 .block {
   display: block;
 }
+.small {
+  font-size: 0.86rem;
+}
 .nowrap {
   white-space: nowrap;
 }
@@ -228,6 +231,21 @@ a:hover {
 .sidebar__org {
   font-size: 0.8rem;
   color: var(--sidebar-muted);
+}
+.sidebar__suite {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  align-self: flex-start;
+  padding: 4px 8px;
+  border-radius: 8px;
+  font-size: 0.85rem;
+  color: var(--sidebar-muted);
+  text-decoration: none;
+}
+.sidebar__suite:hover {
+  color: #fff;
+  background: rgb(255 255 255 / 6%);
 }
 
 .logo__bg {
@@ -1709,6 +1727,11 @@ fieldset:disabled textarea {
 .auth__text {
   color: var(--muted);
   margin-bottom: 24px;
+}
+.auth__or {
+  color: var(--muted);
+  font-size: 0.9rem;
+  margin: 24px 0 12px;
 }
 .auth__mobile-brand {
   display: none;

@@ -17,13 +17,53 @@ everything editors can.
 | Method | Path | Role | Description |
 |---|---|---|---|
 | GET | `/api/health` | – | `{"status":"ok"}` |
-| GET | `/api/auth/status` | – | `{ setupRequired, user, organizationName }` |
-| POST | `/api/auth/setup` | – | First administrator: `{ name, email, password, organizationName?, locale? }`. Only while no users exist. |
-| POST | `/api/auth/login` | – | `{ email, password }`. Sets the session cookie. `401` on bad credentials, `429` when rate-limited. |
-| POST | `/api/auth/logout` | – | Ends the session. |
+| GET | `/api/auth/status` | – | `{ setupRequired, user, organizationName, localLogin, sso, suiteUrl, canChangePassword }`. `sso` is `{ providerName }` when single sign-on is on, otherwise `null`. |
+| POST | `/api/auth/setup` | – | First administrator: `{ name, email, password, organizationName?, locale? }`. Only while no users exist. `404` with `AUTH_LOCAL_LOGIN=false`. |
+| POST | `/api/auth/login` | – | `{ email, password }`. Sets the session cookie. `401` on bad credentials, `429` when rate-limited. `404` with `AUTH_LOCAL_LOGIN=false`. |
+| POST | `/api/auth/logout` | – | Ends the session. For a single sign-on session the response has `logoutUrl`, the provider's sign-out address, where the client goes next. |
 | GET | `/api/me` | V | Current user. |
 | PATCH | `/api/me` | V | `{ name?, locale? }` |
-| POST | `/api/me/password` | V | `{ currentPassword, newPassword }`. Signs out other sessions. |
+| POST | `/api/me/password` | V | `{ currentPassword, newPassword }`. Signs out other sessions. `404` for users without a password and with `AUTH_LOCAL_LOGIN=false`. |
+
+## Single sign-on
+
+These are browser navigations outside `/api`, available when `OIDC_ISSUER` is set (otherwise `404`).
+
+| Method | Path | Description |
+|---|---|---|
+| GET | `/auth/oidc/login?next=<path>` | Starts sign-in at the provider (authorization code flow with PKCE). `next` is a local path to return to. |
+| GET | `/auth/oidc/callback` | The provider returns here (`PUBLIC_URL/auth/oidc/callback`). Starts a session and redirects to `next`, or shows why sign-in failed (`400`, `403` or `503`). |
+
+## JSP Business Suite summary
+
+`GET /api/suite/summary` gives the [JSP Business Suite](https://github.com/JSP-IT/jsp-business-suite) dashboard the
+person's numbers (integration contract version 1). It needs single sign-on (`404` otherwise) and a bearer access
+token of the provider whose audience includes the app's client; it uses no session cookie or CSRF header. The
+role comes from the token. `Accept-Language` chooses Finnish or English labels.
+
+```
+GET /api/suite/summary
+Authorization: Bearer <access token>
+Accept-Language: en
+```
+
+```json
+{
+  "contract": 1,
+  "app": "meeting-minutes",
+  "items": [
+    { "id": "upcoming_meetings", "label": "Meetings in the next 7 days", "value": 3, "tone": "neutral", "url": "https://meetings.example.com/meetings?status=planned&from=2026-12-06&to=2026-12-13" },
+    { "id": "my_open_actions", "label": "My open action items", "value": 4, "tone": "neutral", "url": "https://meetings.example.com/actions?mine=1" },
+    { "id": "my_overdue_actions", "label": "My overdue action items", "value": 1, "tone": "warning", "url": "https://meetings.example.com/actions?status=overdue&mine=1" },
+    { "id": "overdue_actions", "label": "Overdue action items", "value": 2, "tone": "danger", "url": "https://meetings.example.com/actions?status=overdue" }
+  ]
+}
+```
+
+`upcoming_meetings` counts planned, non-archived meetings from today to 7 days ahead. Open action items are those
+not done; `my_overdue_actions` and `overdue_actions` are `neutral` when zero. Errors: `401` with
+`WWW-Authenticate: Bearer` for a missing or invalid token, `403` for a person without a role in the app or a
+disabled user, `503` when the provider cannot be reached.
 
 ## Meetings
 
@@ -77,7 +117,7 @@ Each action item has a stored `status` (`open`, `in_progress`, `done`) and a com
 |---|---|---|---|
 | GET | `/api/users/directory` | V | Active users' `id`, `name`, `email` (for choosing participants and responsible persons). |
 | GET | `/api/users` | A | All users. |
-| POST | `/api/users` | A | `{ name, email, password, role, locale? }` |
-| PATCH | `/api/users/:id` | A | `{ name?, role?, locale?, disabled?, password? }`. At least one active administrator always remains. |
+| POST | `/api/users` | A | `{ name, email, password, role, locale? }`. `404` with `AUTH_LOCAL_LOGIN=false`. |
+| PATCH | `/api/users/:id` | A | `{ name?, role?, locale?, disabled?, password? }`. At least one active administrator always remains. With `AUTH_LOCAL_LOGIN=false` a `password` gives `400 password_not_allowed`. |
 | GET | `/api/settings` | V | `{ organizationName }` |
 | PUT | `/api/settings` | A | `{ organizationName }` |
