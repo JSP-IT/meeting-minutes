@@ -142,6 +142,34 @@ const toAction = (r: ActionRow, today: string): ActionItem => ({
 const ACTION_SELECT = `SELECT a.*, m.title AS meeting_title, m.meeting_date
   FROM action_items a JOIN meetings m ON m.id = a.meeting_id`;
 
+/** A meeting of the JSP Business Suite feed and agenda. */
+export interface SuiteMeetingRow {
+  id: number;
+  title: string;
+  meetingDate: string;
+  startTime: string | null;
+  endTime: string | null;
+  location: string;
+}
+
+/** An action item of the JSP Business Suite feed and agenda. */
+export interface SuiteActionRow {
+  id: number;
+  title: string;
+  meetingId: number;
+  meetingTitle: string;
+  dueDate: string | null;
+  completedAt: string | null;
+}
+
+const SUITE_ACTION_SELECT = `SELECT a.id, a.title, a.meeting_id AS meetingId, m.title AS meetingTitle, a.due_date AS dueDate,
+    a.completed_at AS completedAt
+  FROM action_items a JOIN meetings m ON m.id = a.meeting_id`;
+
+/** The user (parameters: user id, email) takes part in meeting `m`: a participant linked to them or with their email. */
+const TAKES_PART = `EXISTS (SELECT 1 FROM participants p WHERE p.meeting_id = m.id
+  AND (p.user_id = ? OR (p.user_id IS NULL AND p.email <> '' AND p.email = ? COLLATE NOCASE)))`;
+
 /** Escapes LIKE wildcards so user search text matches literally. */
 const likePattern = (q: string) => `%${q.replace(/[\\%_]/g, (c) => `\\${c}`)}%`;
 
@@ -705,47 +733,47 @@ export class MeetingService {
   }
 
   /**
-   * Data of the JSP Business Suite feed, at most `limit` of each:
+   * Agenda data of the JSP Business Suite feed and agenda, at most `limit` of each:
    *
    * - meetings dated `fromDate` to `toDate` that the user takes part in (a participant linked to the user or with the
    *   user's email address), neither archived nor cancelled;
-   * - the user's action items that are not done and are due on `date`;
-   * - action items done from `from` (inclusive) to `to` (exclusive), UTC timestamps, that are the user's or come from a
-   *   meeting the user takes part in, and that the action item list shows (not of an archived meeting).
+   * - the user's action items that are not done and are due from `dueFrom` to `dueTo`.
    */
-  feed(user: { id: number; email: string }, range: { date: string; fromDate: string; toDate: string; from: string; to: string }, limit: number) {
-    const takesPart = `EXISTS (SELECT 1 FROM participants p WHERE p.meeting_id = m.id
-      AND (p.user_id = ? OR (p.user_id IS NULL AND p.email <> '' AND p.email = ? COLLATE NOCASE)))`;
+  suiteAgenda(
+    user: { id: number; email: string },
+    range: { fromDate: string; toDate: string; dueFrom: string; dueTo: string },
+    limit: number,
+  ): { meetings: SuiteMeetingRow[]; due: SuiteActionRow[] } {
     const meetings = this.db
       .prepare(
         `SELECT m.id, m.title, m.meeting_date AS meetingDate, m.start_time AS startTime, m.end_time AS endTime, m.location
            FROM meetings m
-          WHERE m.archived_at IS NULL AND m.status <> 'cancelled' AND m.meeting_date BETWEEN ? AND ? AND ${takesPart}
+          WHERE m.archived_at IS NULL AND m.status <> 'cancelled' AND m.meeting_date BETWEEN ? AND ? AND ${TAKES_PART}
           ORDER BY m.meeting_date, m.start_time, m.id LIMIT ?`,
       )
-      .all(range.fromDate, range.toDate, user.id, user.email, limit) as unknown as {
-      id: number;
-      title: string;
-      meetingDate: string;
-      startTime: string | null;
-      endTime: string | null;
-      location: string;
-    }[];
-    type ActionRow = { id: number; title: string; meetingId: number; meetingTitle: string; completedAt: string | null };
-    const actionSql = `SELECT a.id, a.title, a.meeting_id AS meetingId, m.title AS meetingTitle, a.completed_at AS completedAt
-      FROM action_items a JOIN meetings m ON m.id = a.meeting_id`;
+      .all(range.fromDate, range.toDate, user.id, user.email, limit) as unknown as SuiteMeetingRow[];
     const due = this.db
-      .prepare(`${actionSql} WHERE a.status <> 'done' AND a.due_date = ? AND a.assignee_user_id = ? ORDER BY a.id LIMIT ?`)
-      .all(range.date, user.id, limit) as unknown as ActionRow[];
-    const done = this.db
       .prepare(
-        `${actionSql}
+        `${SUITE_ACTION_SELECT} WHERE a.status <> 'done' AND a.due_date BETWEEN ? AND ? AND a.assignee_user_id = ?
+          ORDER BY a.due_date, a.id LIMIT ?`,
+      )
+      .all(range.dueFrom, range.dueTo, user.id, limit) as unknown as SuiteActionRow[];
+    return { meetings, due };
+  }
+
+  /**
+   * Action items done from `from` (inclusive) to `to` (exclusive), UTC timestamps, that are the user's or come from a
+   * meeting the user takes part in, and that the action item list shows (not of an archived meeting). At most `limit`.
+   */
+  suiteDone(user: { id: number; email: string }, range: { from: string; to: string }, limit: number): SuiteActionRow[] {
+    return this.db
+      .prepare(
+        `${SUITE_ACTION_SELECT}
           WHERE a.status = 'done' AND m.archived_at IS NULL AND a.completed_at >= ? AND a.completed_at < ?
-            AND (a.assignee_user_id = ? OR ${takesPart})
+            AND (a.assignee_user_id = ? OR ${TAKES_PART})
           ORDER BY a.completed_at, a.id LIMIT ?`,
       )
-      .all(range.from, range.to, user.id, user.id, user.email, limit) as unknown as ActionRow[];
-    return { meetings, due, done };
+      .all(range.from, range.to, user.id, user.id, user.email, limit) as unknown as SuiteActionRow[];
   }
 
   recentDecisions(limit: number): { id: number; text: string; meetingId: number; meetingTitle: string; meetingDate: string }[] {

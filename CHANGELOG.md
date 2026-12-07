@@ -6,6 +6,13 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-08
+
+### Added
+
+- `GET /api/suite/agenda`: the person's meetings and due action items over a range of days, with the feed's ids.
+- `GET`, `POST` and `DELETE /api/suite/demo`: example data for JSP Business Suite, marked and removable.
+
 ## [0.3.0] - 2026-12-07
 
 ### Added
@@ -74,7 +81,8 @@ First release.
 - Unit, integration and component tests; GitHub Actions CI with lint, type check, tests, build, license check,
   dependency audit and Docker smoke test; tag-triggered release workflow.
 
-[Unreleased]: https://github.com/JSP-IT/meeting-minutes/compare/v0.3.0...HEAD
+[Unreleased]: https://github.com/JSP-IT/meeting-minutes/compare/v0.4.0...HEAD
+[0.4.0]: https://github.com/JSP-IT/meeting-minutes/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/JSP-IT/meeting-minutes/compare/v0.2.1...v0.3.0
 [0.2.1]: https://github.com/JSP-IT/meeting-minutes/compare/v0.2.0...v0.2.1
 [0.2.0]: https://github.com/JSP-IT/meeting-minutes/compare/v0.1.0...v0.2.0

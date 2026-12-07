@@ -1,12 +1,15 @@
-// The person's day in this app for the JSP Business Suite dashboard's "Today" feed (integration contract version 1).
+// The person's day in this app for the JSP Business Suite dashboard's "Today" feed, and their agenda over a range of
+// days (integration contract version 1).
 import type { SessionUser } from '../auth/sessions.ts';
 import type { Lang } from '../export/labels.ts';
 import type { AppContext } from '../http.ts';
 import { addDays, formatInZone, instantInZone, serverTimeZone, startOfDayInZone } from './dates.ts';
 import type { Tone } from './suite-summary.ts';
 
-/** At most this many items in an answer. */
+/** At most this many items in a feed answer. */
 export const MAX_FEED_ITEMS = 50;
+/** At most this many items in an agenda answer. */
+export const MAX_AGENDA_ITEMS = 500;
 
 export interface FeedItem {
   id: string;
@@ -44,63 +47,73 @@ const fill = (template: string, values: Record<string, string>) => template.repl
 /** Plain text of at most `max` characters, cut with an ellipsis. */
 export const clip = (s: string, max: number) => (s.length <= max ? s : `${s.slice(0, max - 1).trimEnd()}…`);
 
+/** An item with the instant it is sorted by, and its rank among items at the same instant. */
+interface Ranked {
+  at: number;
+  rank: number;
+  item: FeedItem;
+}
+
 /**
- * The person's meetings and action items on the day. Every user can open every meeting and action item in the app;
- * the feed keeps to what concerns the person:
+ * The agenda items of the days from `from` to `to` (inclusive) in the zone `tz`, unsorted, shared by the feed and the
+ * agenda so that both give the same item the same id:
  *
- * - agenda: meetings the person takes part in (timed, with the end when known; all day without a start time), and
- *   the person's own action items that are due on the date and not done (warning, all day);
- * - activity: action items marked done during the day, up to now, that are the person's own or come from a meeting
- *   the person takes part in (good).
+ * - meetings the person takes part in, neither archived nor cancelled (timed, with the end when known; all day on their
+ *   date without a start time), `meeting:<id>`;
+ * - the person's own action items that are not done and are due on one of the days (warning, all day),
+ *   `action:<id>:due`.
  *
- * Meeting times are wall-clock times in the server's time zone; they are shown in the feed's time zone.
+ * Meeting times are wall-clock times in the server's time zone; they are given in `tz`. `limit` caps what is read of
+ * each kind.
  */
-export function suiteFeedItems(ctx: AppContext, user: SessionUser, lang: Lang, publicUrl: string, day: FeedDay): FeedItem[] {
+function agendaEntries(
+  ctx: AppContext,
+  user: SessionUser,
+  lang: Lang,
+  publicUrl: string,
+  range: { from: string; to: string; tz: string },
+  limit: number,
+): Ranked[] {
   const l = labels[lang];
   const appTz = serverTimeZone();
-  const start = startOfDayInZone(day.date, day.tz);
-  const dayEnd = startOfDayInZone(addDays(day.date, 1), day.tz);
-  const until = Math.max(start, Math.min(dayEnd, ctx.now().getTime() + 1));
-  const { meetings, due, done } = ctx.meetings.feed(
+  const start = startOfDayInZone(range.from, range.tz);
+  const end = startOfDayInZone(addDays(range.to, 1), range.tz);
+  const { meetings, due } = ctx.meetings.suiteAgenda(
     user,
-    {
-      date: day.date,
-      // A meeting's own date can differ from the day's date in another time zone by one day either way.
-      fromDate: addDays(day.date, -1),
-      toDate: addDays(day.date, 1),
-      from: new Date(start).toISOString(),
-      to: new Date(until).toISOString(),
-    },
-    MAX_FEED_ITEMS * 3,
+    // A meeting's own date can differ from a day's date in another time zone by one day either way.
+    { fromDate: addDays(range.from, -1), toDate: addDays(range.to, 1), dueFrom: range.from, dueTo: range.to },
+    limit,
   );
 
-  const ranked: { at: number; rank: number; item: FeedItem }[] = [];
-  const allDay = formatInZone(start, day.tz);
+  const ranked: Ranked[] = [];
   for (const m of meetings) {
     const url = `${publicUrl}/meetings/${m.id}`;
     const detail = m.location ? { detail: clip(m.location, 200) } : {};
     if (m.startTime === null) {
-      if (m.meetingDate !== day.date) continue;
-      ranked.push({ at: start, rank: 0, item: { id: `meeting:${m.id}`, kind: 'agenda', time: allDay, allDay: true, title: clip(m.title, 160), ...detail, tone: 'neutral', url } });
+      if (m.meetingDate < range.from || m.meetingDate > range.to) continue;
+      const at = startOfDayInZone(m.meetingDate, range.tz);
+      const item: FeedItem = { id: `meeting:${m.id}`, kind: 'agenda', time: formatInZone(at, range.tz), allDay: true, title: clip(m.title, 160), ...detail, tone: 'neutral', url };
+      ranked.push({ at, rank: 0, item });
       continue;
     }
     const at = instantInZone(m.meetingDate, m.startTime, appTz);
-    if (at < start || at >= dayEnd) continue;
-    const end = m.endTime ? { end: formatInZone(instantInZone(m.meetingDate, m.endTime, appTz), day.tz) } : {};
+    if (at < start || at >= end) continue;
+    const until = m.endTime ? { end: formatInZone(instantInZone(m.meetingDate, m.endTime, appTz), range.tz) } : {};
     ranked.push({
       at,
       rank: 0,
-      item: { id: `meeting:${m.id}`, kind: 'agenda', time: formatInZone(at, day.tz), ...end, allDay: false, title: clip(m.title, 160), ...detail, tone: 'neutral', url },
+      item: { id: `meeting:${m.id}`, kind: 'agenda', time: formatInZone(at, range.tz), ...until, allDay: false, title: clip(m.title, 160), ...detail, tone: 'neutral', url },
     });
   }
   for (const a of due) {
+    const at = startOfDayInZone(a.dueDate!, range.tz);
     ranked.push({
-      at: start,
+      at,
       rank: 1,
       item: {
         id: `action:${a.id}:due`,
         kind: 'agenda',
-        time: allDay,
+        time: formatInZone(at, range.tz),
         allDay: true,
         title: clip(fill(l.actionDue, { title: a.title }), 160),
         detail: clip(fill(l.meeting, { title: a.meetingTitle }), 200),
@@ -109,6 +122,24 @@ export function suiteFeedItems(ctx: AppContext, user: SessionUser, lang: Lang, p
       },
     });
   }
+  return ranked;
+}
+
+/**
+ * The person's meetings and action items on the day. Every user can open every meeting and action item in the app;
+ * the feed keeps to what concerns the person:
+ *
+ * - agenda: as in the agenda (see agendaEntries) for the one day;
+ * - activity: action items marked done during the day, up to now, that are the person's own or come from a meeting
+ *   the person takes part in (good).
+ */
+export function suiteFeedItems(ctx: AppContext, user: SessionUser, lang: Lang, publicUrl: string, day: FeedDay): FeedItem[] {
+  const l = labels[lang];
+  const start = startOfDayInZone(day.date, day.tz);
+  const dayEnd = startOfDayInZone(addDays(day.date, 1), day.tz);
+  const until = Math.max(start, Math.min(dayEnd, ctx.now().getTime() + 1));
+  const ranked = agendaEntries(ctx, user, lang, publicUrl, { from: day.date, to: day.date, tz: day.tz }, MAX_FEED_ITEMS * 3);
+  const done = ctx.meetings.suiteDone(user, { from: new Date(start).toISOString(), to: new Date(until).toISOString() }, MAX_FEED_ITEMS * 3);
   for (const a of done) {
     const at = Date.parse(a.completedAt!);
     ranked.push({
@@ -129,5 +160,23 @@ export function suiteFeedItems(ctx: AppContext, user: SessionUser, lang: Lang, p
   return ranked
     .sort((a, b) => a.at - b.at || a.rank - b.rank)
     .slice(0, MAX_FEED_ITEMS)
+    .map((r) => r.item);
+}
+
+/** The days of the agenda: from `from` to `to` (inclusive), calendar dates in the IANA time zone `tz`. */
+export interface AgendaRange {
+  from: string;
+  to: string;
+  tz: string;
+}
+
+/**
+ * The person's agenda items on the days of the range, as in the feed (the same items and ids for each day), at most
+ * MAX_AGENDA_ITEMS, sorted by time and then id. Meetings happen once, so there is nothing recurring to expand.
+ */
+export function suiteAgendaItems(ctx: AppContext, user: SessionUser, lang: Lang, publicUrl: string, range: AgendaRange): FeedItem[] {
+  return agendaEntries(ctx, user, lang, publicUrl, range, MAX_AGENDA_ITEMS * 2)
+    .sort((a, b) => a.at - b.at || (a.item.id < b.item.id ? -1 : a.item.id > b.item.id ? 1 : 0))
+    .slice(0, MAX_AGENDA_ITEMS)
     .map((r) => r.item);
 }

@@ -70,6 +70,18 @@ function zoned(ms: number, tz: string) {
   return { year: p.year!, month: p.month!, day: p.day!, hour: p.hour!, minute: p.minute!, second: p.second! };
 }
 
+/** The calendar date (YYYY-MM-DD) and wall-clock time (HH:MM) of an instant in a time zone. */
+export function wallClockInZone(ms: number, tz: string): { date: string; time: string } {
+  const z = zoned(ms, tz);
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return { date: `${String(z.year).padStart(4, '0')}-${pad(z.month)}-${pad(z.day)}`, time: `${pad(z.hour)}:${pad(z.minute)}` };
+}
+
+/** Days from one YYYY-MM-DD date to another (negative when `to` is before `from`). */
+export function daysBetween(from: string, to: string): number {
+  return Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 86_400_000);
+}
+
 /** The zone's offset from UTC at an instant, in whole minutes. */
 function offsetMinutes(ms: number, tz: string): number {
   const z = zoned(ms, tz);

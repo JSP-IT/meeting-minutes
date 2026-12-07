@@ -53,12 +53,13 @@ export function linkIdentity(db: Db, identity: Identity, role: Role | null, loca
       return linked.disabled ? { ok: false, reason: 'inactive' } : { ok: true, userId: linked.id };
     }
 
-    const byEmail = db.prepare('SELECT id, oidc_subject, disabled FROM users WHERE email = ?').get(email) as
-      | { id: number; oidc_subject: string | null; disabled: number }
+    const byEmail = db.prepare('SELECT id, oidc_subject, disabled, demo FROM users WHERE email = ?').get(email) as
+      | { id: number; oidc_subject: string | null; disabled: number; demo: number }
       | undefined;
     if (byEmail) {
-      // Already linked to another single sign-on account, or the provider has not verified the address.
-      if (byEmail.oidc_subject || !identity.emailVerified) return { ok: false, reason: 'email_conflict' };
+      // Already linked to another single sign-on account, the provider has not verified the address, or a demo user
+      // (who never signs in).
+      if (byEmail.oidc_subject || !identity.emailVerified || byEmail.demo) return { ok: false, reason: 'email_conflict' };
       db.prepare('UPDATE users SET oidc_subject = ?, name = ?, role = ?, updated_at = ? WHERE id = ?').run(
         identity.subject,
         name,

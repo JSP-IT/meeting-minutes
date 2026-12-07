@@ -17,9 +17,10 @@ export function getSettings(ctx: Pick<AppContext, 'db'>): Settings {
   return { organizationName: map.get('organizationName') ?? '' };
 }
 
+/** Sets a setting. A value someone sets is real data, also when the demo data had filled it in. */
 export function setSetting(ctx: Pick<AppContext, 'db'>, key: keyof Settings, value: string): void {
   ctx.db
-    .prepare('INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value')
+    .prepare('INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value, demo = 0')
     .run(key, value);
 }
 

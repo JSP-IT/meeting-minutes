@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { MIN_PASSWORD_LENGTH } from './auth/password.ts';
-import { isTimeZone } from './services/dates.ts';
+import { daysBetween, isTimeZone } from './services/dates.ts';
 
 /** Trimmed text with a maximum length. Control characters other than tab/newline are rejected. */
 const text = (max: number) =>
@@ -31,6 +31,18 @@ export const timeZone = z.string().max(64).refine(isTimeZone, 'Unknown time zone
 
 /** Query of the JSP Business Suite feed: the day and the time zone that defines it, both optional. */
 export const suiteFeedQuery = z.object({ date: isoDate.optional(), tz: timeZone.optional() });
+
+/** The longest range of the JSP Business Suite agenda, in days including both ends. */
+export const MAX_AGENDA_DAYS = 92;
+
+/** Query of the JSP Business Suite agenda: the days from `from` to `to` (both required, inclusive) in the zone `tz`. */
+export const suiteAgendaQuery = z
+  .object({ from: isoDate, to: isoDate, tz: timeZone.optional() })
+  .refine((q) => q.to >= q.from, { message: 'Must not be before from', path: ['to'] })
+  .refine((q) => daysBetween(q.from, q.to) < MAX_AGENDA_DAYS, { message: `At most ${MAX_AGENDA_DAYS} days`, path: ['to'] });
+
+/** Query of the JSP Business Suite demo data: the time zone that defines "today" for the demo dates. */
+export const suiteDemoQuery = z.object({ tz: timeZone.optional() });
 
 export const id = z.coerce.number().int().positive().max(Number.MAX_SAFE_INTEGER);
 export const idParams = z.object({ id });

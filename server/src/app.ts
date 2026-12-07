@@ -69,7 +69,9 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
   app.addHook('onRequest', async (req: FastifyRequest) => {
     if (!req.url.startsWith('/api/')) return;
     const method = req.method.toUpperCase();
-    if (!['GET', 'HEAD', 'OPTIONS'].includes(method) && req.headers[CSRF_HEADER] !== CSRF_VALUE) {
+    // The JSP Business Suite endpoints take only a bearer token, which a browser never sends by itself, and no cookie.
+    const suite = req.url.startsWith('/api/suite/');
+    if (!suite && !['GET', 'HEAD', 'OPTIONS'].includes(method) && req.headers[CSRF_HEADER] !== CSRF_VALUE) {
       throw new HttpError(403, 'Missing or invalid request header', 'csrf');
     }
     const token = parseCookies(req.headers.cookie)[SESSION_COOKIE];
