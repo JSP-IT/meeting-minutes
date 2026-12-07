@@ -13,7 +13,7 @@ Everything runs on your own server with a single SQLite file. No external AI ser
 
 ![Dashboard with upcoming meetings, open and overdue action items and recent decisions](docs/screenshots/dashboard.png)
 
-> **Status: v0.2.0.** Adds single sign-on (OpenID Connect) and [JSP Business Suite](https://github.com/JSP-IT/jsp-business-suite) integration. See the [changelog](CHANGELOG.md).
+> **Status: v0.2.1.** With single sign-on only, the sign-in page goes straight to single sign-on. Version 0.2.0 added single sign-on (OpenID Connect) and [JSP Business Suite](https://github.com/JSP-IT/jsp-business-suite) integration. See the [changelog](CHANGELOG.md).
 
 ## Contents
 
@@ -86,7 +86,7 @@ Open <http://localhost:3000>. On the first visit the app asks you to create the 
 The database lives in the `meeting-minutes-data` volume.
 
 Ready-made images for `linux/amd64` and `linux/arm64` are published with each release as
-`ghcr.io/jsp-it/meeting-minutes:<version>` (for example `0.2.0`, or `0.2` for the latest 0.2 release).
+`ghcr.io/jsp-it/meeting-minutes:<version>` (for example `0.2.1`, or `0.2` for the latest 0.2 release).
 
 To try it with sample data instead (three demo users, templates and meetings), load it before creating any
 account:
@@ -110,7 +110,7 @@ Download `meeting-minutes-vX.Y.Z.tar.gz` from [Releases](https://github.com/JSP-
 it against `SHA256SUMS`, then:
 
 ```bash
-tar xzf meeting-minutes-v0.2.0.tar.gz && cd meeting-minutes-v0.2.0
+tar xzf meeting-minutes-v0.2.1.tar.gz && cd meeting-minutes-v0.2.1
 npm ci --omit=dev --workspace=server
 cd server && NODE_ENV=production COOKIE_SECURE=false node dist/index.js
 ```
@@ -234,7 +234,10 @@ Then set `OIDC_ISSUER`, `OIDC_CLIENT_ID`, `OIDC_CLIENT_SECRET` and `PUBLIC_URL` 
   out.
 - **Single sign-on only.** With `AUTH_LOCAL_LOGIN=false` there is no password sign-in and no first-run setup page:
   people, passwords and roles are managed at the provider, and `ADMIN_EMAIL` and `ADMIN_PASSWORD` are not used. The
-  first person with the `admin` role administers the app.
+  first person with the `admin` role administers the app. The sign-in page then goes straight to the provider and
+  back to the page the person wanted, so a person already signed in there gets in without a click. It stays, with
+  its button, after signing out (with a notice), when the session has ended, and for a minute after it last went to
+  the provider, so that a browser that does not keep the app's cookies cannot loop.
 - **Signing out** also ends the session at the provider.
 - **Suite summary.** `GET /api/suite/summary` answers the suite dashboard with the number of planned meetings in
   the next 7 days, the person's own open and overdue action items and all overdue action items, each linking to the

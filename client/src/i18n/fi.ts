@@ -62,6 +62,7 @@ export const fi: Messages = {
   'auth.welcome': 'Tervetuloa',
   'auth.welcomeText': 'Kirjaudu sisään tarkastellaksesi kokouksia, kirjataksesi päätöksiä ja seurataksesi toimenpiteitä.',
   'auth.sessionExpired': 'Istuntosi on päättynyt. Kirjaudu uudelleen.',
+  'auth.signedOut': 'Olet kirjautunut ulos.',
   'auth.sso': 'Kirjaudu kertakirjautumisella',
   'auth.ssoNamed': 'Kirjaudu: {name}',
   'auth.ssoText': 'Kirjaudu organisaatiosi tunnuksella.',
