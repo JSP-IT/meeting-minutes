@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { actionState, addDays, localDate } from '../src/services/dates.ts';
+import { actionState, addDays, formatInZone, instantInZone, isTimeZone, localDate, startOfDayInZone } from '../src/services/dates.ts';
 import { hashPassword, verifyPassword } from '../src/auth/password.ts';
 import { AttemptLimiter } from '../src/auth/rate-limit.ts';
 import { escapeMarkdown, exportFileName, meetingToMarkdown } from '../src/export/markdown.ts';
@@ -29,6 +29,21 @@ describe('dates', () => {
     expect(actionState('done', '2026-01-01', '2026-06-10')).toBe('done');
     expect(actionState('open', null, '2026-06-10')).toBe('open');
     expect(actionState('in_progress', '2026-07-01', '2026-06-10')).toBe('in_progress');
+  });
+
+  it('finds instants in a time zone and formats them with its offset', () => {
+    const start = (date: string, tz: string) => formatInZone(startOfDayInZone(date, tz), tz);
+    expect(new Date(startOfDayInZone('2026-12-07', 'Europe/Helsinki')).toISOString()).toBe('2026-12-06T22:00:00.000Z');
+    expect(start('2026-03-29', 'Europe/Helsinki')).toBe('2026-03-29T00:00:00+02:00'); // the day the clocks go forward
+    expect(start('2026-10-25', 'Europe/Helsinki')).toBe('2026-10-25T00:00:00+03:00'); // and back
+    expect(start('2026-12-07', 'Asia/Kolkata')).toBe('2026-12-07T00:00:00+05:30');
+    expect(start('2026-09-06', 'America/Santiago')).toBe('2026-09-06T01:00:00-03:00'); // midnight is skipped
+    expect(formatInZone(instantInZone('2026-12-07', '10:15', 'Europe/Helsinki'), 'UTC')).toBe('2026-12-07T08:15:00+00:00');
+    expect(formatInZone(instantInZone('2026-12-07', '23:30', 'Europe/Helsinki'), 'Asia/Tokyo')).toBe('2026-12-08T06:30:00+09:00');
+    expect(formatInZone(instantInZone('2026-03-29', '03:30', 'Europe/Helsinki'), 'Europe/Helsinki')).toBe('2026-03-29T04:30:00+03:00');
+    expect(isTimeZone('Europe/Helsinki')).toBe(true);
+    expect(isTimeZone('Mars/Olympus_Mons')).toBe(false);
+    expect(isTimeZone('+02:00')).toBe(false);
   });
 });
 

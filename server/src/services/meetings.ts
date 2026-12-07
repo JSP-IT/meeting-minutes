@@ -704,6 +704,50 @@ export class MeetingService {
     return { upcoming: row.upcoming ?? 0, mine: row.mine ?? 0, mineOverdue: row.mine_overdue ?? 0, overdue: row.overdue ?? 0 };
   }
 
+  /**
+   * Data of the JSP Business Suite feed, at most `limit` of each:
+   *
+   * - meetings dated `fromDate` to `toDate` that the user takes part in (a participant linked to the user or with the
+   *   user's email address), neither archived nor cancelled;
+   * - the user's action items that are not done and are due on `date`;
+   * - action items done from `from` (inclusive) to `to` (exclusive), UTC timestamps, that are the user's or come from a
+   *   meeting the user takes part in, and that the action item list shows (not of an archived meeting).
+   */
+  feed(user: { id: number; email: string }, range: { date: string; fromDate: string; toDate: string; from: string; to: string }, limit: number) {
+    const takesPart = `EXISTS (SELECT 1 FROM participants p WHERE p.meeting_id = m.id
+      AND (p.user_id = ? OR (p.user_id IS NULL AND p.email <> '' AND p.email = ? COLLATE NOCASE)))`;
+    const meetings = this.db
+      .prepare(
+        `SELECT m.id, m.title, m.meeting_date AS meetingDate, m.start_time AS startTime, m.end_time AS endTime, m.location
+           FROM meetings m
+          WHERE m.archived_at IS NULL AND m.status <> 'cancelled' AND m.meeting_date BETWEEN ? AND ? AND ${takesPart}
+          ORDER BY m.meeting_date, m.start_time, m.id LIMIT ?`,
+      )
+      .all(range.fromDate, range.toDate, user.id, user.email, limit) as unknown as {
+      id: number;
+      title: string;
+      meetingDate: string;
+      startTime: string | null;
+      endTime: string | null;
+      location: string;
+    }[];
+    type ActionRow = { id: number; title: string; meetingId: number; meetingTitle: string; completedAt: string | null };
+    const actionSql = `SELECT a.id, a.title, a.meeting_id AS meetingId, m.title AS meetingTitle, a.completed_at AS completedAt
+      FROM action_items a JOIN meetings m ON m.id = a.meeting_id`;
+    const due = this.db
+      .prepare(`${actionSql} WHERE a.status <> 'done' AND a.due_date = ? AND a.assignee_user_id = ? ORDER BY a.id LIMIT ?`)
+      .all(range.date, user.id, limit) as unknown as ActionRow[];
+    const done = this.db
+      .prepare(
+        `${actionSql}
+          WHERE a.status = 'done' AND m.archived_at IS NULL AND a.completed_at >= ? AND a.completed_at < ?
+            AND (a.assignee_user_id = ? OR ${takesPart})
+          ORDER BY a.completed_at, a.id LIMIT ?`,
+      )
+      .all(range.from, range.to, user.id, user.id, user.email, limit) as unknown as ActionRow[];
+    return { meetings, due, done };
+  }
+
   recentDecisions(limit: number): { id: number; text: string; meetingId: number; meetingTitle: string; meetingDate: string }[] {
     return (
       this.db

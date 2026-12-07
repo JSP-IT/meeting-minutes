@@ -508,6 +508,195 @@ describe('suite summary', () => {
   });
 });
 
+describe('suite feed', () => {
+  const feed = (t: TestApp, token?: string, query = '', lang?: string) =>
+    t.app.inject({
+      method: 'GET',
+      url: `/api/suite/feed${query}`,
+      headers: { ...(token ? { authorization: `Bearer ${token}` } : {}), ...(lang ? { 'accept-language': lang } : {}) },
+    });
+  type Item = { id: string; kind: string; time: string; allDay: boolean; end?: string; title: string; detail?: string; tone: string; url: string };
+  type Feed = { contract: number; app: string; date: string; items: Item[] };
+
+  it('answers 404 without single sign-on', async () => {
+    const plain = await makeApp();
+    expect((await feed(plain, 'x')).statusCode).toBe(404);
+  });
+
+  it('checks the bearer token, the role and the query', async () => {
+    const t = await makeApp(new Date(`${TODAY}T09:00:00`), ssoConfig(true));
+    const admin = await setupAdmin(t.app);
+    const viewer = await userClient(t.app, admin, 'viewer', 'viewer@example.com');
+
+    const noToken = await feed(t);
+    expect(noToken.statusCode).toBe(401);
+    expect(noToken.headers['www-authenticate']).toMatch(/^Bearer/);
+    expect(noToken.headers['cache-control']).toBe('no-store');
+    const invalid = await feed(t, await provider.signWithUnknownKey(person('sub-admin', ADMIN.email, CLIENT_ID, 'admin')));
+    expect(invalid.statusCode).toBe(401);
+    expect(invalid.headers['www-authenticate']).toMatch(/^Bearer error="invalid_token"/);
+    expect((await feed(t, await provider.sign(person('sub-x', 'x@example.com', CLIENT_ID)))).statusCode).toBe(403);
+    // A viewer may read the feed; a deactivated user may not.
+    const viewerToken = await provider.sign(person('sub-v', 'viewer@example.com', CLIENT_ID, 'viewer'));
+    expect((await feed(t, viewerToken)).statusCode).toBe(200);
+    await admin.patch(`/api/users/${viewer.userId}`, { disabled: true });
+    expect((await feed(t, viewerToken)).statusCode).toBe(403);
+
+    const token = await provider.sign(person('sub-admin', ADMIN.email, CLIENT_ID, 'admin'));
+    for (const query of ['?date=2026-02-30', '?date=tomorrow', '?date=2026-6-1', '?tz=Mars/Olympus_Mons', '?tz=', '?date=2026-06-10&tz=%2B02:00', '?tz=Europe/Nowhere']) {
+      const res = await feed(t, token, query);
+      expect(res.statusCode, query).toBe(400);
+      expect(res.json().error, query).toBe('validation');
+    }
+    const ok = await feed(t, token, `?date=${TODAY}&tz=America/New_York`);
+    expect(ok.statusCode, ok.body).toBe(200);
+    expect(ok.headers['cache-control']).toBe('no-store');
+    expect(ok.json()).toEqual({ contract: 1, app: 'meeting-minutes', date: TODAY, items: [] });
+  });
+
+  it('lists the person’s meetings and action items on the day and the action items done during it', async () => {
+    const t = await makeApp(new Date(`${TODAY}T09:00:00`), ssoConfig(true));
+    const admin = await setupAdmin(t.app);
+    const editor = await userClient(t.app, admin, 'editor', 'editor@example.com');
+    const viewer = await userClient(t.app, admin, 'viewer', 'viewer@example.com');
+    const me = { name: 'Editor', userId: editor.userId };
+    const meeting = async (body: Record<string, unknown>, participants: Record<string, unknown>[]) => {
+      const res = await admin.post('/api/meetings', { title: 'Meeting', meetingDate: TODAY, ...body });
+      expect(res.statusCode, res.body).toBe(201);
+      const id = (res.json() as { id: number }).id;
+      expect((await admin.put(`/api/meetings/${id}/participants`, { items: participants })).statusCode).toBe(200);
+      return id;
+    };
+    const weekly = await meeting({ title: 'Weekly team meeting', startTime: '10:00', endTime: '11:00', location: 'Meeting room 2' }, [me]);
+    // A guest entry with the person's email address counts as taking part.
+    const board = await meeting({ title: 'Board meeting', startTime: '08:00' }, [{ name: 'Guest', email: 'EDITOR@example.com' }]);
+    const allDay = await meeting({ title: 'Strategy day' }, [me]);
+    const late = await meeting({ title: 'Late call', startTime: '23:30', endTime: '23:45' }, [me]);
+    const others = await meeting({ title: 'Other team', startTime: '12:00' }, [{ name: 'Viewer', userId: viewer.userId }]);
+    await meeting({ title: 'Tomorrow', meetingDate: '2026-06-11', startTime: '10:00' }, [me]);
+    await meeting({ title: 'Called off', startTime: '13:00', status: 'cancelled' }, [me]);
+    const archived = await meeting({ title: 'Archived', startTime: '14:00' }, [me]);
+    expect((await admin.post(`/api/meetings/${archived}/archive`)).statusCode).toBe(200);
+
+    const action = async (meetingId: number, body: Record<string, unknown>) => {
+      const res = await admin.post(`/api/meetings/${meetingId}/actions`, { title: 'Action', ...body });
+      expect(res.statusCode, res.body).toBe(201);
+      return (res.json() as { id: number }).id;
+    };
+    const mineDue = await action(others, { title: 'Send the offer', assigneeUserId: editor.userId, dueDate: TODAY });
+    await action(others, { title: 'Not mine', assigneeUserId: viewer.userId, dueDate: TODAY });
+    await action(others, { title: 'Due tomorrow', assigneeUserId: editor.userId, dueDate: '2026-06-11' });
+    t.clock.now = new Date('2026-06-09T16:00:00');
+    const doneYesterday = await action(others, { title: 'Yesterday’s task', status: 'done', assigneeUserId: editor.userId });
+    t.clock.now = new Date(`${TODAY}T08:30:00`);
+    // Done today: in a meeting the person takes part in, and the person's own in another meeting.
+    const followed = await action(weekly, { title: 'Book the room', assigneeName: 'Someone', dueDate: TODAY });
+    expect((await admin.patch(`/api/actions/${followed}`, { status: 'done' })).statusCode).toBe(200);
+    t.clock.now = new Date(`${TODAY}T08:45:00`);
+    const ownDone = await action(others, { title: 'Call the bank', status: 'done', assigneeUserId: editor.userId });
+    await action(others, { title: 'Someone else’s', status: 'done', assigneeUserId: viewer.userId });
+    t.clock.now = new Date(`${TODAY}T09:00:00`);
+
+    const token = await provider.sign(person('sub-e', 'editor@example.com', CLIENT_ID, 'editor'));
+    const res = await feed(t, token, `?date=${TODAY}&tz=Europe/Helsinki`, 'en');
+    expect(res.statusCode, res.body).toBe(200);
+    const body = res.json() as Feed;
+    expect(body).toMatchObject({ contract: 1, app: 'meeting-minutes', date: TODAY });
+    expect(body.items).toEqual([
+      { id: `meeting:${allDay}`, kind: 'agenda', time: '2026-06-10T00:00:00+03:00', allDay: true, title: 'Strategy day', tone: 'neutral', url: `${PUBLIC_URL}/meetings/${allDay}` },
+      {
+        id: `action:${mineDue}:due`,
+        kind: 'agenda',
+        time: '2026-06-10T00:00:00+03:00',
+        allDay: true,
+        title: 'Action item due: Send the offer',
+        detail: 'Meeting: Other team',
+        tone: 'warning',
+        url: `${PUBLIC_URL}/meetings/${others}?tab=actions`,
+      },
+      { id: `meeting:${board}`, kind: 'agenda', time: '2026-06-10T08:00:00+03:00', allDay: false, title: 'Board meeting', tone: 'neutral', url: `${PUBLIC_URL}/meetings/${board}` },
+      {
+        id: `action:${followed}:done`,
+        kind: 'activity',
+        time: '2026-06-10T08:30:00+03:00',
+        allDay: false,
+        title: 'Action item done: Book the room',
+        detail: 'Meeting: Weekly team meeting',
+        tone: 'good',
+        url: `${PUBLIC_URL}/meetings/${weekly}?tab=actions`,
+      },
+      expect.objectContaining({ id: `action:${ownDone}:done`, time: '2026-06-10T08:45:00+03:00', title: 'Action item done: Call the bank' }),
+      {
+        id: `meeting:${weekly}`,
+        kind: 'agenda',
+        time: '2026-06-10T10:00:00+03:00',
+        end: '2026-06-10T11:00:00+03:00',
+        allDay: false,
+        title: 'Weekly team meeting',
+        detail: 'Meeting room 2',
+        tone: 'neutral',
+        url: `${PUBLIC_URL}/meetings/${weekly}`,
+      },
+      expect.objectContaining({ id: `meeting:${late}`, time: '2026-06-10T23:30:00+03:00', end: '2026-06-10T23:45:00+03:00' }),
+    ]);
+    // Every user can open every meeting in the app, but the feed keeps to what concerns the person.
+    expect((await editor.get(`/api/meetings/${others}`)).statusCode).toBe(200);
+
+    // Finnish, and another time zone: the meeting times are shown in it, and the late call moves to the next day.
+    const fi = (await feed(t, token, `?date=${TODAY}&tz=Asia/Tokyo`, 'fi')).json() as Feed;
+    expect(fi.items.map((i) => [i.id, i.time, i.title])).toEqual([
+      [`meeting:${allDay}`, '2026-06-10T00:00:00+09:00', 'Strategy day'],
+      [`action:${mineDue}:due`, '2026-06-10T00:00:00+09:00', 'Toimenpide erääntyy: Send the offer'],
+      [`meeting:${board}`, '2026-06-10T14:00:00+09:00', 'Board meeting'],
+      [`action:${followed}:done`, '2026-06-10T14:30:00+09:00', 'Toimenpide tehty: Book the room'],
+      [`action:${ownDone}:done`, '2026-06-10T14:45:00+09:00', 'Toimenpide tehty: Call the bank'],
+      [`meeting:${weekly}`, '2026-06-10T16:00:00+09:00', 'Weekly team meeting'],
+    ]);
+    expect(fi.items[1]!.detail).toBe('Kokous: Other team');
+    const tokyoTomorrow = (await feed(t, token, '?date=2026-06-11&tz=Asia/Tokyo')).json() as Feed;
+    expect(tokyoTomorrow.items.map((i) => [i.id, i.time])).toEqual([
+      [expect.stringMatching(/^action:\d+:due$/), '2026-06-11T00:00:00+09:00'],
+      [`meeting:${late}`, '2026-06-11T05:30:00+09:00'],
+      [expect.stringMatching(/^meeting:/), '2026-06-11T16:00:00+09:00'],
+    ]);
+    expect(tokyoTomorrow.items.some((i) => i.kind === 'activity')).toBe(false);
+
+    // Yesterday: what was done then.
+    const yesterday = (await feed(t, token, '?date=2026-06-09&tz=Europe/Helsinki')).json() as Feed;
+    expect(yesterday.items.map((i) => [i.id, i.time])).toEqual([[`action:${doneYesterday}:done`, '2026-06-09T16:00:00+03:00']]);
+
+    // Without date and tz: today in the app's time zone. A completion stamped later than now is not shown yet.
+    t.db.prepare('UPDATE action_items SET completed_at = ? WHERE id = ?').run(new Date(`${TODAY}T10:00:00`).toISOString(), ownDone);
+    const now = (await feed(t, token)).json() as Feed;
+    expect(now.date).toBe(TODAY);
+    expect(now.items.map((i) => i.id)).not.toContain(`action:${ownDone}:done`);
+    expect(now.items.map((i) => i.id)).toContain(`action:${followed}:done`);
+  });
+
+  it('returns at most 50 items, sorted by time, with titles cut to 160 characters', async () => {
+    const t = await makeApp(new Date(`${TODAY}T09:00:00`), ssoConfig(true));
+    const admin = await setupAdmin(t.app);
+    const adminId = (t.db.prepare('SELECT id FROM users').get() as { id: number }).id;
+    for (let i = 0; i < 55; i += 1) {
+      const hour = String(8 + (i % 10)).padStart(2, '0');
+      const res = await admin.post('/api/meetings', { title: i === 0 ? 'x'.repeat(200) : `Meeting ${i}`, meetingDate: TODAY, startTime: `${hour}:00` });
+      const id = (res.json() as { id: number }).id;
+      await admin.put(`/api/meetings/${id}/participants`, { items: [{ name: 'Admin', userId: adminId }] });
+    }
+    const token = await provider.sign(person('sub-admin', ADMIN.email, CLIENT_ID, 'admin'));
+    const items = ((await feed(t, token, `?date=${TODAY}&tz=Europe/Helsinki`)).json() as Feed).items;
+    expect(items).toHaveLength(50);
+    const times = items.map((i) => Date.parse(i.time));
+    expect([...times].sort((a, b) => a - b)).toEqual(times);
+    for (const i of items) {
+      expect(i.id).toMatch(/^[a-z0-9_.:-]{1,80}$/);
+      expect(i.url.startsWith(`${PUBLIC_URL}/meetings/`)).toBe(true);
+    }
+    expect(items[0]!.title).toHaveLength(160);
+    expect(items[0]!.title.endsWith('…')).toBe(true);
+  });
+});
+
 describe('configuration', () => {
   it('leaves single sign-on off and password sign-in on by default', async () => {
     const c = loadConfig({ NODE_ENV: 'test' });

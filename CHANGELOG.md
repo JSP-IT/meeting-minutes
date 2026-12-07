@@ -6,6 +6,16 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-07
+
+### Added
+
+- `GET /api/suite/feed`: the day's items and today's activity for the JSP Business Suite dashboard feed.
+- The feed shows the meetings of the day that the person takes part in (with start and end time), the person's own
+  action items due on the day, and the action items marked done during the day that are the person's own or come
+  from the person's meetings. `?date=YYYY-MM-DD&tz=<IANA zone>` chooses the day; without them it is today in the
+  server's time zone, which is also the time zone of meeting times.
+
 ## [0.2.1] - 2026-12-06
 
 ### Changed
@@ -64,7 +74,8 @@ First release.
 - Unit, integration and component tests; GitHub Actions CI with lint, type check, tests, build, license check,
   dependency audit and Docker smoke test; tag-triggered release workflow.
 
-[Unreleased]: https://github.com/JSP-IT/meeting-minutes/compare/v0.2.1...HEAD
+[Unreleased]: https://github.com/JSP-IT/meeting-minutes/compare/v0.3.0...HEAD
+[0.3.0]: https://github.com/JSP-IT/meeting-minutes/compare/v0.2.1...v0.3.0
 [0.2.1]: https://github.com/JSP-IT/meeting-minutes/compare/v0.2.0...v0.2.1
 [0.2.0]: https://github.com/JSP-IT/meeting-minutes/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/JSP-IT/meeting-minutes/releases/tag/v0.1.0

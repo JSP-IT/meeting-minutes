@@ -65,6 +65,40 @@ not done; `my_overdue_actions` and `overdue_actions` are `neutral` when zero. Er
 `WWW-Authenticate: Bearer` for a missing or invalid token, `403` for a person without a role in the app or a
 disabled user, `503` when the provider cannot be reached.
 
+## JSP Business Suite feed
+
+`GET /api/suite/feed` gives the suite dashboard's "Today" feed the person's meetings and action items for a day. It
+is authenticated like the summary above, with the same errors. `date` (`YYYY-MM-DD`) and `tz` (an IANA time zone
+such as `Europe/Helsinki`) choose the day; without them it is today in the server's time zone (`TZ`). An invalid
+`date` or `tz` gives `400` with `error: "validation"`.
+
+```
+GET /api/suite/feed?date=2026-12-07&tz=Europe/Helsinki
+Authorization: Bearer <access token>
+Accept-Language: en
+```
+
+```json
+{
+  "contract": 1,
+  "app": "meeting-minutes",
+  "date": "2026-12-07",
+  "items": [
+    { "id": "action:31:due", "kind": "agenda", "time": "2026-12-07T00:00:00+02:00", "allDay": true, "title": "Action item due: Send the offer", "detail": "Meeting: Sales meeting", "tone": "warning", "url": "https://meetings.example.com/meetings/11?tab=actions" },
+    { "id": "action:28:done", "kind": "activity", "time": "2026-12-07T09:12:40+02:00", "allDay": false, "title": "Action item done: Book the room", "detail": "Meeting: Weekly team meeting", "tone": "good", "url": "https://meetings.example.com/meetings/12?tab=actions" },
+    { "id": "meeting:12", "kind": "agenda", "time": "2026-12-07T10:00:00+02:00", "end": "2026-12-07T11:00:00+02:00", "allDay": false, "title": "Weekly team meeting", "detail": "Meeting room 2", "tone": "neutral", "url": "https://meetings.example.com/meetings/12" }
+  ]
+}
+```
+
+- `agenda`: meetings the person takes part in (a participant linked to the person's user or with their email
+  address), neither archived nor cancelled, `neutral`. Meeting times are read in the server's time zone and given
+  in `tz`; `end` comes from the end time. A meeting without a start time is `allDay` on its date. Also the person's
+  own action items that are not done and are due on the date (`allDay`, `warning`).
+- `activity` (`good`): action items marked done during the day, up to now, that are the person's own or come from
+  a meeting the person takes part in (not of an archived meeting, like the action item list).
+- At most 50 items, sorted by `time`. Titles are cut to 160 characters.
+
 ## Meetings
 
 | Method | Path | Role | Description |
