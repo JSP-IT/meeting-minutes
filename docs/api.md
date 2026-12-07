@@ -163,6 +163,7 @@ own, so the suite's summary, feed and agenda have something to show for them.
   even if enabled later, and single sign-on never links a person to them.
 - An empty organization name is set to the example company's and emptied again when the demo is removed, unless
   someone has changed it in the meantime.
+- Demo data never triggers a notification: the app sends no email, reminders or webhooks at all.
 
 ## Meetings
 

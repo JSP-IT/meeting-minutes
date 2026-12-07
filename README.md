@@ -264,7 +264,8 @@ Then set `OIDC_ISSUER`, `OIDC_CLIENT_ID`, `OIDC_CLIENT_SECRET` and `PUBLIC_URL` 
   deletes exactly those rows: real meetings that use a demo template or name a demo person keep their data and only
   lose the link. The demo people have `.invalid` email addresses, no password and are disabled, so nobody can sign
   in as them, also not by single sign-on. An empty organization name gets the example company's name until the demo
-  is removed. See the suite's
+  is removed. Demo data never triggers a notification: the app sends no email, reminders or webhooks at all, so
+  nothing goes out for demo records or to the demo people's addresses. See the suite's
   [integration contract](https://github.com/JSP-IT/jsp-business-suite/blob/main/docs/integration.md).
 
 ## Architecture
