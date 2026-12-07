@@ -13,7 +13,7 @@ Everything runs on your own server with a single SQLite file. No external AI ser
 
 ![Dashboard with upcoming meetings, open and overdue action items and recent decisions](docs/screenshots/dashboard.png)
 
-> **Status: v0.2.1.** With single sign-on only, the sign-in page goes straight to single sign-on. Version 0.2.0 added single sign-on (OpenID Connect) and [JSP Business Suite](https://github.com/JSP-IT/jsp-business-suite) integration. See the [changelog](CHANGELOG.md).
+> **Status: v0.3.0.** Adds the feed of the person's meetings and action items for the day to the [JSP Business Suite](https://github.com/JSP-IT/jsp-business-suite) dashboard. Version 0.2.0 added single sign-on (OpenID Connect) and the suite integration. See the [changelog](CHANGELOG.md).
 
 ## Contents
 
@@ -53,8 +53,9 @@ Everything runs on your own server with a single SQLite file. No external AI ser
 - **Responsive**: works on phones, tablets and desktops, with a collapsible navigation menu on small screens.
 - **Security**: sign-in with scrypt-hashed passwords, roles, CSRF protection, strict Content-Security-Policy,
   input validation on every endpoint. See [Security](#security).
-- **Single sign-on**: optional sign-in through an OpenID Connect provider such as Keycloak, and a summary for the
-  [JSP Business Suite](https://github.com/JSP-IT/jsp-business-suite) dashboard. See
+- **Single sign-on**: optional sign-in through an OpenID Connect provider such as Keycloak, and a summary and the
+  day's meetings and action items for the [JSP Business Suite](https://github.com/JSP-IT/jsp-business-suite)
+  dashboard. See
   [Single sign-on and JSP Business Suite](#single-sign-on-and-jsp-business-suite).
 
 ## Screenshots
@@ -86,7 +87,7 @@ Open <http://localhost:3000>. On the first visit the app asks you to create the 
 The database lives in the `meeting-minutes-data` volume.
 
 Ready-made images for `linux/amd64` and `linux/arm64` are published with each release as
-`ghcr.io/jsp-it/meeting-minutes:<version>` (for example `0.2.1`, or `0.2` for the latest 0.2 release).
+`ghcr.io/jsp-it/meeting-minutes:<version>` (for example `0.3.0`, or `0.3` for the latest 0.3 release).
 
 To try it with sample data instead (three demo users, templates and meetings), load it before creating any
 account:
@@ -110,7 +111,7 @@ Download `meeting-minutes-vX.Y.Z.tar.gz` from [Releases](https://github.com/JSP-
 it against `SHA256SUMS`, then:
 
 ```bash
-tar xzf meeting-minutes-v0.2.1.tar.gz && cd meeting-minutes-v0.2.1
+tar xzf meeting-minutes-v0.3.0.tar.gz && cd meeting-minutes-v0.3.0
 npm ci --omit=dev --workspace=server
 cd server && NODE_ENV=production COOKIE_SECURE=false node dist/index.js
 ```
@@ -184,9 +185,9 @@ All settings are environment variables; see [.env.example](.env.example).
 | `SESSION_IDLE_MINUTES` | `480` | Sign out after this much inactivity |
 | `SESSION_MAX_HOURS` | `168` | Maximum session length |
 | `ADMIN_EMAIL`, `ADMIN_PASSWORD`, `ADMIN_NAME` | – | Create the first administrator on start-up (only when there are no users) |
-| `TZ` | system | Time zone that decides when an action item becomes overdue |
+| `TZ` | system | Time zone that decides when an action item becomes overdue, and of meeting times in the suite feed |
 | `LOG_LEVEL` | `info` | `fatal`, `error`, `warn`, `info`, `debug` |
-| `PUBLIC_URL` | – | The app's public address, for example `https://meetings.example.com`. Required with `OIDC_ISSUER`: the sign-in redirect addresses and the suite summary links are built from it. |
+| `PUBLIC_URL` | – | The app's public address, for example `https://meetings.example.com`. Required with `OIDC_ISSUER`: the sign-in redirect addresses and the suite summary and feed links are built from it. |
 | `OIDC_ISSUER` | – | Single sign-on provider, for example `https://auth.example.com/realms/jsp-suite`. Turns single sign-on on; needs `PUBLIC_URL`. See [Single sign-on](#single-sign-on-and-jsp-business-suite). |
 | `OIDC_CLIENT_ID` | `meeting-minutes` | The app's client id at the provider. |
 | `OIDC_CLIENT_SECRET` | – | The client secret (or `OIDC_CLIENT_SECRET_FILE`, a file that holds it). |
@@ -215,7 +216,8 @@ The server enforces these permissions; the interface only hides what a user cann
 
 The app can sign people in through an OpenID Connect provider such as Keycloak, Microsoft Entra ID or any other
 standard provider. In [JSP Business Suite](https://github.com/JSP-IT/jsp-business-suite) this is set up for you:
-one sign-in for all the suite's apps, and the suite dashboard shows the app's numbers.
+one sign-in for all the suite's apps, and the suite dashboard shows the app's numbers and the person's meetings
+and action items for the day.
 
 Register the app at the provider as a confidential client with:
 
@@ -242,7 +244,13 @@ Then set `OIDC_ISSUER`, `OIDC_CLIENT_ID`, `OIDC_CLIENT_SECRET` and `PUBLIC_URL` 
 - **Suite summary.** `GET /api/suite/summary` answers the suite dashboard with the number of planned meetings in
   the next 7 days, the person's own open and overdue action items and all overdue action items, each linking to the
   filtered meeting or action item list. It accepts only the provider's access tokens whose audience includes the
-  app's client. See the suite's
+  app's client.
+- **Suite feed.** `GET /api/suite/feed?date=YYYY-MM-DD&tz=<IANA zone>` gives the suite dashboard's "Today" feed the
+  meetings of the day that the person takes part in (as a linked user or with their email address), the person's
+  own action items due on the day, and the action items marked done during the day (up to now) that are the
+  person's own or come from the person's meetings. Archived and cancelled meetings are left out. Meeting times are
+  read in the server's time zone (`TZ`) and given in `tz`. Without `date` and `tz` the day is today in the server's
+  time zone. It is authenticated like the summary. See the suite's
   [integration contract](https://github.com/JSP-IT/jsp-business-suite/blob/main/docs/integration.md).
 
 ## Architecture
@@ -293,8 +301,8 @@ and the server's current date, not stored.
 ## Security
 
 - Single sign-on uses the authorization code flow with PKCE, `state` and `nonce`; ID tokens are checked for their
-  signature, issuer, audience, expiry and nonce. The summary endpoint accepts only signed access tokens for the
-  app's client. Users created by single sign-on have no usable password.
+  signature, issuer, audience, expiry and nonce. The summary and feed endpoints accept only signed access tokens for
+  the app's client. Users created by single sign-on have no usable password.
 - Passwords are hashed with scrypt (N=2¹⁷, r=8, p=1) and a random salt; minimum length 10 characters.
 - Sessions use a random 256-bit token in an `HttpOnly`, `SameSite=Strict` cookie (`Secure` in production). Only
   the token's SHA-256 hash is stored. Sessions expire after inactivity and after a maximum age, and end when a
@@ -338,7 +346,7 @@ npm run licenses   # production dependency license check
 - Server tests (`server/test`): unit tests for validation, dates, passwords, exports and migrations, and
   integration tests that drive the HTTP API end to end, including the full acceptance flow (create a meeting,
   record decisions, assign and complete action items, export PDF and Markdown), roles, sessions and CSRF, and
-  single sign-on and the suite summary against a fake OpenID Connect provider that runs inside the tests (no
+  single sign-on and the suite summary and feed against a fake OpenID Connect provider that runs inside the tests (no
   network access).
 - Client tests (`client/test`): translations, accessible components and page behaviour with a mocked API.
 - Screenshots: `npm run seed && npm start`, then `node scripts/screenshots.mjs http://localhost:3000` (uses an
