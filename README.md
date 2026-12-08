@@ -15,7 +15,7 @@ Everything runs on your own server with a single SQLite file. No external AI ser
 
 ![Dashboard with upcoming meetings, open and overdue action items and recent decisions](docs/screenshots/dashboard.png)
 
-> **Status: v0.5.0.** Sends action items as tasks to Business Checklists and Employee Onboarding in [JSP-IT Business Suite](https://github.com/JSP-IT/jsp-business-suite). Version 0.4.0 added removable demo data and the person's agenda over a range of days, 0.3.0 the suite dashboard's feed, and 0.2.0 single sign-on (OpenID Connect) and the suite integration. See the [changelog](CHANGELOG.md).
+> **Status: v0.6.0.** Moves with all its data to another [JSP-IT Business Suite](https://github.com/JSP-IT/jsp-business-suite) installation: the suite exports everything the app holds and imports it into the apps of a new installation. Version 0.5.0 added sending action items as tasks to Business Checklists and Employee Onboarding, 0.4.0 removable demo data and the person's agenda over a range of days, 0.3.0 the suite dashboard's feed, and 0.2.0 single sign-on (OpenID Connect) and the suite integration. See the [changelog](CHANGELOG.md).
 
 ## Contents
 
@@ -56,8 +56,8 @@ Everything runs on your own server with a single SQLite file. No external AI ser
 - **Security**: sign-in with scrypt-hashed passwords, roles, CSRF protection, strict Content-Security-Policy,
   input validation on every endpoint. See [Security](#security).
 - **Single sign-on**: optional sign-in through an OpenID Connect provider such as Keycloak, and a summary, the
-  day's meetings and action items, the person's agenda and removable demo data for the
-  [JSP-IT Business Suite](https://github.com/JSP-IT/jsp-business-suite). See
+  day's meetings and action items, the person's agenda, removable demo data, action items as tasks in other apps and
+  moving to another installation for the [JSP-IT Business Suite](https://github.com/JSP-IT/jsp-business-suite). See
   [Single sign-on and JSP-IT Business Suite](#single-sign-on-and-jsp-it-business-suite).
 
 ## Screenshots
@@ -89,7 +89,7 @@ Open <http://localhost:3000>. On the first visit the app asks you to create the 
 The database lives in the `meeting-minutes-data` volume.
 
 Ready-made images for `linux/amd64` and `linux/arm64` are published with each release as
-`ghcr.io/jsp-it/meeting-minutes:<version>` (for example `0.4.0`, or `0.4` for the latest 0.4 release).
+`ghcr.io/jsp-it/meeting-minutes:<version>` (for example `0.6.0`, or `0.6` for the latest 0.6 release).
 
 To try it with sample data instead (three demo users, templates and meetings), load it before creating any
 account:
@@ -113,7 +113,7 @@ Download `meeting-minutes-vX.Y.Z.tar.gz` from [Releases](https://github.com/JSP-
 it against `SHA256SUMS`, then:
 
 ```bash
-tar xzf meeting-minutes-v0.4.0.tar.gz && cd meeting-minutes-v0.4.0
+tar xzf meeting-minutes-v0.6.0.tar.gz && cd meeting-minutes-v0.6.0
 npm ci --omit=dev --workspace=server
 cd server && NODE_ENV=production COOKIE_SECURE=false node dist/index.js
 ```
@@ -220,7 +220,8 @@ The server enforces these permissions; the interface only hides what a user cann
 The app can sign people in through an OpenID Connect provider such as Keycloak, Microsoft Entra ID or any other
 standard provider. In [JSP-IT Business Suite](https://github.com/JSP-IT/jsp-business-suite) this is set up for you:
 one sign-in for all the suite's apps, the suite dashboard shows the app's numbers and the person's meetings and
-action items for the day, and an administrator can fill the app with example data and remove it again.
+action items for the day, an administrator can fill the app with example data and remove it again, and the suite
+moves the app's data to another installation.
 
 Register the app at the provider as a confidential client with:
 
@@ -270,6 +271,21 @@ Then set `OIDC_ISSUER`, `OIDC_CLIENT_ID`, `OIDC_CLIENT_SECRET` and `PUBLIC_URL` 
   is removed. Demo data never triggers a notification: the app sends no email, reminders or webhooks at all, so
   nothing goes out for demo records or to the demo people's addresses. See the suite's
   [integration contract](https://github.com/JSP-IT/jsp-business-suite/blob/main/docs/integration.md).
+- **Export and import.** `GET /api/suite/export` gives everything of the organization's own as one JSON document,
+  `GET /api/suite/import` tells whether the app is empty, and `POST /api/suite/import` loads a document into an
+  empty app, all or nothing. Administrators only; authenticated like the summary.
+
+### Moving to another suite installation
+
+JSP-IT Business Suite moves everything this app holds to another installation, for example from a hosted suite to
+your own server: templates, meetings with their agenda, minutes, participants, decisions and action items, which
+action items were sent as tasks to which app, the organization name and the people they refer to. The suite's
+dashboard exports the data of every app into one package and imports it into the apps of a new, empty installation;
+the records keep their ids, so links between the apps keep working, and the links to tasks in the other apps are
+moved to the new addresses. Demo data, passwords, sessions and tokens are not moved. People are matched by email
+address and sign in to the new installation with single sign-on as before. See the
+[suite's README](https://github.com/JSP-IT/jsp-business-suite#readme) and the
+[API reference](docs/api.md#jsp-it-business-suite-export-and-import).
 
 ### Action items as tasks in other apps
 
@@ -348,8 +364,9 @@ and the server's current date, not stored.
 ## Security
 
 - Single sign-on uses the authorization code flow with PKCE, `state` and `nonce`; ID tokens are checked for their
-  signature, issuer, audience, expiry and nonce. The summary and feed endpoints accept only signed access tokens for
-  the app's client. Users created by single sign-on have no usable password.
+  signature, issuer, audience, expiry and nonce. The suite endpoints (summary, feed, agenda, demo data, export and
+  import) accept only signed access tokens for the app's client. Users created by single sign-on have no usable
+  password.
 - With `SUITE_TASK_URLS`, the person's provider tokens are kept with the session, encrypted (AES-256-GCM) with a key
   derived from the session cookie's token, so a copy of the database alone does not reveal them. They never reach
   the browser or the logs and are deleted with the session.
@@ -396,8 +413,8 @@ npm run licenses   # production dependency license check
 - Server tests (`server/test`): unit tests for validation, dates, passwords, exports and migrations, and
   integration tests that drive the HTTP API end to end, including the full acceptance flow (create a meeting,
   record decisions, assign and complete action items, export PDF and Markdown), roles, sessions and CSRF, and
-  single sign-on and the suite summary, feed, agenda and demo data against a fake OpenID Connect provider that runs
-  inside the tests (no network access).
+  single sign-on and the suite summary, feed, agenda, demo data, export and import (a full round trip into an empty
+  app) against a fake OpenID Connect provider that runs inside the tests (no network access).
 - Client tests (`client/test`): translations, accessible components and page behaviour with a mocked API.
 - Screenshots: `npm run seed && npm start`, then `node scripts/screenshots.mjs http://localhost:3000` (uses an
   installed Edge or Chrome through `playwright-core`).

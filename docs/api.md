@@ -165,6 +165,129 @@ own, so the suite's summary, feed and agenda have something to show for them.
   someone has changed it in the meantime.
 - Demo data never triggers a notification: the app sends no email, reminders or webhooks at all.
 
+## JSP-IT Business Suite export and import
+
+The suite moves an organization's data from one installation to another (for example from a hosted suite to its own
+server) with these endpoints: its dashboard gathers every app's export into one package and later feeds it to the
+apps of an empty installation. They are authenticated like the summary, with the same errors (`401`, `403` for no
+role or a deactivated user, `404` without single sign-on), and need the `admin` role in the token (`403`
+otherwise).
+
+| Method | Path | Role | Description |
+|---|---|---|---|
+| GET | `/api/suite/export` | A | The whole export document, `application/json`. |
+| GET | `/api/suite/import` | A | Whether the app can take an import. |
+| POST | `/api/suite/import` | A | Loads an export document into the empty app. Body up to 64 MB; the token is checked before the body is read. |
+
+### Export document
+
+```json
+{
+  "contract": 1,
+  "app": "meeting-minutes",
+  "format": "meeting-minutes-suite-export",
+  "formatVersion": 1,
+  "appVersion": "0.6.0",
+  "exportedAt": "2026-12-08T10:15:00.000Z",
+  "users": [
+    { "ref": "u1", "email": "maija@example.com", "name": "Maija Virtanen", "active": true, "prefs": { "locale": "fi" } }
+  ],
+  "data": {
+    "settings": { "organizationName": "Example Ltd" },
+    "templates": [], "templateAgendaItems": [], "meetings": [], "participants": [], "agendaItems": [],
+    "decisions": [], "actionItems": [], "actionItemTasks": []
+  },
+  "counts": { "templates": 3, "meetings": 42, "decisions": 57, "actionItems": 88 }
+}
+```
+
+- `users` lists every user of the app except demo users, sorted by email address (in lower case, the identity
+  across installations); `ref` (`u1`, `u2`, ...) follows that order. `active` is `false` for a deactivated user and
+  `prefs` holds the user's language. Roles, passwords, sessions, provider tokens and single sign-on subjects are
+  never exported: the role comes from single sign-on.
+- `data` has the organization name and one array per table with the records' own ids, sorted by `id`
+  (`actionItemTasks` by action item and app). Fields are the table's columns in camelCase; a user is given by `ref`
+  (or `null`), and the names and email addresses kept with the minutes (`assigneeName`, a participant's `name` and
+  `email`) stay as they are:
+
+| Array | Fields |
+|---|---|
+| `templates` | `id`, `name`, `description`, `defaultTitle`, `defaultLocation`, `durationMinutes`, `createdAt`, `updatedAt` |
+| `templateAgendaItems` | `id`, `templateId`, `position`, `title`, `durationMinutes` |
+| `meetings` | `id`, `title`, `meetingDate`, `startTime`, `endTime`, `location`, `description`, `notes`, `status`, `archivedAt`, `templateId`, `createdBy`, `createdAt`, `updatedAt` |
+| `participants` | `id`, `meetingId`, `position`, `name`, `email`, `role`, `attendance`, `user` |
+| `agendaItems` | `id`, `meetingId`, `position`, `title`, `presenter`, `durationMinutes`, `notes` |
+| `decisions` | `id`, `meetingId`, `agendaItemId`, `position`, `text`, `createdAt` |
+| `actionItems` | `id`, `meetingId`, `agendaItemId`, `title`, `description`, `assigneeName`, `assignee`, `dueDate`, `status`, `completedAt`, `createdAt`, `updatedAt` |
+| `actionItemTasks` | `actionItemId`, `app`, `appName`, `taskId`, `taskUrl`, `sentAt`, `sentBy`: the action items sent as tasks to other apps of the suite |
+
+- Demo data is never exported. Real records are exported as `DELETE /api/suite/demo` would leave them: a reference
+  to a demo record is `null` (a meeting made from a demo template, an action item of a demo user), and what removing
+  the demo would delete with it (an action item added to a demo meeting) is left out. An organization name the demo
+  filled in is `""`.
+- The same database gives the same document apart from `exportedAt`. `counts` are the numbers of exported records
+  of the main kinds.
+
+### Import status
+
+```json
+{
+  "contract": 1,
+  "app": "meeting-minutes",
+  "empty": true,
+  "blocking": {},
+  "demo": false,
+  "accepts": [{ "format": "meeting-minutes-suite-export", "formatVersions": [1] }],
+  "importedFrom": null
+}
+```
+
+`empty` is `true` when the app has no templates, meetings, decisions or action items of its own; users, the
+organization name and demo data do not count. `blocking` gives the counts of the own records that make it
+non-empty. `demo` tells whether demo data is there, and `importedFrom` is the `exportId` of the last successful
+import.
+
+### Import
+
+```json
+{
+  "contract": 1,
+  "exportId": "5b0c7c9e-2f4e-4a51-9d1c-7f0b8c4a2e11",
+  "document": { "...": "the export document" },
+  "urlRewrites": [{ "from": "https://checklists.old.example", "to": "https://checklists.new.example" }]
+}
+```
+
+- The whole document is checked before anything is written, and the import is one transaction: on any error
+  nothing changes.
+- `400 { "error": "unsupported_format" }`: `format` is not `meeting-minutes-suite-export` or `formatVersion` is
+  newer than the app knows. `400 { "error": "invalid_document", "detail": "..." }`: wrong types, values the app
+  would refuse, duplicate ids, references to records or users that are not in the document, a decision or action
+  item under another meeting's agenda item, or an invalid `exportId` or `urlRewrites`.
+  `409 { "error": "not_empty", "blocking": { ... } }`: the app has records of its own.
+- Demo data does not block: the import removes it first, as `DELETE /api/suite/demo` does.
+- Users are matched by email address without regard to case (for example the administrator who runs the import).
+  Others are created with the exported name, language and active state, the `viewer` role, no password and no
+  single sign-on subject; their first single sign-on links them by their verified email address and gives them their
+  role.
+- Records keep their ids; new records get ids after them. The organization name is replaced by the imported one.
+- `urlRewrites` change the start of the stored task addresses (`taskUrl`) of action items sent to other apps: a
+  leading `from` is replaced with `to`, the longest `from` first. Other text, such as links in the minutes, is left
+  alone.
+- The import sends nothing: the app has no email, reminders or webhooks, and it does not send action items to other
+  apps again.
+
+Response `200`:
+
+```json
+{
+  "contract": 1,
+  "app": "meeting-minutes",
+  "imported": { "templates": 3, "meetings": 42, "decisions": 57, "actionItems": 88 },
+  "users": { "matched": 1, "created": 6 }
+}
+```
+
 ## Meetings
 
 | Method | Path | Role | Description |
