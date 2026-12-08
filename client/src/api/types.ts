@@ -29,6 +29,8 @@ export interface AuthStatus {
   ssoAuto?: boolean;
   /** Single sign-on only and the person has just signed out: the sign-in page says so and waits for a click. */
   signedOut?: boolean;
+  /** Action items can be sent as tasks to other JSP-IT Business Suite apps. */
+  suiteTasks?: boolean;
 }
 
 export interface MeetingSummary {
@@ -82,6 +84,36 @@ export interface ActionItem {
   status: ActionStatus;
   state: ActionState;
   completedAt: string | null;
+  /** Where the action item was sent as a task, one entry per app. */
+  sentTasks?: SentTask[];
+}
+
+/** An action item sent as a task to another JSP-IT Business Suite app. `url` is '' when there is no link. */
+export interface SentTask {
+  app: string;
+  appName: string;
+  url: string;
+  sentAt: string;
+  sentBy: string | null;
+}
+
+/** Where an action item can be sent as a task: each configured app's answer. Text from other apps is plain text. */
+export interface TaskTargets {
+  signIn: boolean;
+  sources: {
+    app: string | null;
+    name: string;
+    state: 'ok' | 'forbidden' | 'unsupported' | 'unavailable';
+    targets: { id: string; title: string; detail: string }[];
+  }[];
+}
+
+export type SendTaskState = 'ok' | 'sign_in' | 'forbidden' | 'unsupported' | 'unavailable' | 'not_found' | 'unknown_app';
+
+export interface SendTaskResult {
+  state: SendTaskState;
+  action?: ActionItem;
+  appName?: string;
 }
 
 export interface MeetingDetail {

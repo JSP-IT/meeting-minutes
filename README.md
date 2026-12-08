@@ -13,7 +13,7 @@ Everything runs on your own server with a single SQLite file. No external AI ser
 
 ![Dashboard with upcoming meetings, open and overdue action items and recent decisions](docs/screenshots/dashboard.png)
 
-> **Status: v0.4.0.** Adds removable demo data and the person's agenda over a range of days for [JSP-IT Business Suite](https://github.com/JSP-IT/jsp-business-suite). Version 0.3.0 added the suite dashboard's feed, and 0.2.0 single sign-on (OpenID Connect) and the suite integration. See the [changelog](CHANGELOG.md).
+> **Status: v0.5.0.** Sends action items as tasks to Business Checklists and Employee Onboarding in [JSP-IT Business Suite](https://github.com/JSP-IT/jsp-business-suite). Version 0.4.0 added removable demo data and the person's agenda over a range of days, 0.3.0 the suite dashboard's feed, and 0.2.0 single sign-on (OpenID Connect) and the suite integration. See the [changelog](CHANGELOG.md).
 
 ## Contents
 
@@ -194,6 +194,7 @@ All settings are environment variables; see [.env.example](.env.example).
 | `OIDC_PROVIDER_NAME` | – | Name on the sign-in button, for example `JSP-IT Business Suite`. |
 | `AUTH_LOCAL_LOGIN` | `true` | `false` turns off password sign-in, the first-run setup page and user and password management when single sign-on is on. |
 | `SUITE_URL` | – | Address of the JSP-IT Business Suite dashboard, linked from the navigation. |
+| `SUITE_TASK_URLS` | – | Internal base URLs of the JSP-IT Business Suite apps that take action items as tasks, comma separated, for example `http://business-checklists:3000,http://employee-onboarding:8000`. Needs single sign-on; empty hides the feature. See [Action items as tasks](#action-items-as-tasks-in-other-apps). |
 
 Administrators set the **organization name** shown on exported minutes under *Settings*.
 
@@ -206,7 +207,7 @@ Administrators set the **organization name** shown on exported minutes under *Se
 |---|:-:|:-:|:-:|
 | View meetings, decisions, action items, templates; export PDF/Markdown | ✓ | ✓ | ✓ |
 | Create, edit, duplicate and archive meetings; edit agendas, minutes, decisions | | ✓ | ✓ |
-| Create, update and complete action items; manage templates | | ✓ | ✓ |
+| Create, update and complete action items; send them as tasks to other apps; manage templates | | ✓ | ✓ |
 | Delete meetings | | | ✓ |
 | Manage users and roles, set organization name | | | ✓ |
 
@@ -268,6 +269,34 @@ Then set `OIDC_ISSUER`, `OIDC_CLIENT_ID`, `OIDC_CLIENT_SECRET` and `PUBLIC_URL` 
   nothing goes out for demo records or to the demo people's addresses. See the suite's
   [integration contract](https://github.com/JSP-IT/jsp-business-suite/blob/main/docs/integration.md).
 
+### Action items as tasks in other apps
+
+With `SUITE_TASK_URLS` set (the suite sets Business Checklists and Employee Onboarding) and single sign-on on,
+editors and administrators see **Send as a task** on each action item of a meeting. The dialog lists, per app,
+where a task can go: in Business Checklists a new one-off checklist, in Employee Onboarding the onboarding plans in
+progress that the person may add tasks to. After the person picks one and confirms, the other app creates the task
+with the action item's text (the title shortened to 160 characters, the full text in its details), deadline,
+responsible person (by email: the linked user's, or that of a participant with the same name) and a link back to
+the meeting. The action item then shows **Sent to Business Checklists** (or the other app's name) with a link to
+the task, also in the action item list. Sending again to the same app gives the same task, and the action item's
+own status stays independent: nothing is synchronized back.
+
+- **The person's own rights.** The app's server calls the other app with the signed-in person's own access token,
+  and the other app applies the person's own role there. There are no service accounts or secrets shared between
+  the apps. An app where the person has no role, or may not add tasks, is left out of the dialog.
+- **Tokens stay on the server.** At single sign-on the app keeps the person's access token, refresh token and the
+  access token's expiry with the session in the database, encrypted with a key derived from the session cookie's
+  random token, which only the browser holds. They are never sent to the browser or logged, and they are deleted
+  when the person signs out or the session ends. Before a call, an access token that expires within 30 seconds is
+  refreshed at the provider with the app's client id and secret, once per session even for parallel calls. They
+  are kept only when `SUITE_TASK_URLS` is set.
+- **Sign in again.** A session from before version 0.5.0, a password session, or a session whose refresh fails
+  gets a "sign in again" note with a link in the dialog; nothing else on the page changes.
+- **Failures stay local.** Each call has a time limit of 5 seconds and the apps are asked in parallel. An app that
+  is not reachable is named in a note; the others work as usual. Answers from the other apps are checked for their
+  shape, their text is shown as plain text, and only `http` and `https` links are followed.
+- The Today feed and agenda of this app are unchanged. See the [API reference](docs/api.md#action-items-as-tasks-in-other-apps).
+
 ## Architecture
 
 ```mermaid
@@ -309,8 +338,9 @@ meeting-minutes/
 ```
 
 **Data model:** `meetings` have `agenda_items`, `participants`, `decisions` and `action_items`. Decisions and
-action items can point to an agenda item. `templates` have `template_agenda_items`. `users` and `sessions` handle
-sign-in; `settings` holds the organization name. Whether an action item is overdue is computed from its deadline
+action items can point to an agenda item; `action_item_tasks` records where an action item was sent as a task.
+`templates` have `template_agenda_items`. `users` and `sessions` handle sign-in; `settings` holds the organization
+name. Whether an action item is overdue is computed from its deadline
 and the server's current date, not stored.
 
 ## Security
@@ -318,6 +348,9 @@ and the server's current date, not stored.
 - Single sign-on uses the authorization code flow with PKCE, `state` and `nonce`; ID tokens are checked for their
   signature, issuer, audience, expiry and nonce. The summary and feed endpoints accept only signed access tokens for
   the app's client. Users created by single sign-on have no usable password.
+- With `SUITE_TASK_URLS`, the person's provider tokens are kept with the session, encrypted (AES-256-GCM) with a key
+  derived from the session cookie's token, so a copy of the database alone does not reveal them. They never reach
+  the browser or the logs and are deleted with the session.
 - Passwords are hashed with scrypt (N=2¹⁷, r=8, p=1) and a random salt; minimum length 10 characters.
 - Sessions use a random 256-bit token in an `HttpOnly`, `SameSite=Strict` cookie (`Secure` in production). Only
   the token's SHA-256 hash is stored. Sessions expire after inactivity and after a maximum age, and end when a

@@ -18,7 +18,7 @@ everything editors can.
 | Method | Path | Role | Description |
 |---|---|---|---|
 | GET | `/api/health` | – | `{"status":"ok"}` |
-| GET | `/api/auth/status` | – | `{ setupRequired, user, organizationName, localLogin, sso, suiteUrl, canChangePassword }`. `sso` is `{ providerName }` when single sign-on is on, otherwise `null`. With single sign-on only (`AUTH_LOCAL_LOGIN=false`) also `ssoAuto` and `signedOut`: `ssoAuto` is `true` when nobody is signed in and the sign-in page should go straight to `/auth/oidc/login`; the response then sets the 60-second cookie `mm_sso_auto`, and while it lasts `ssoAuto` is `false` (loop guard). `signedOut` is `true` after sign-out (cookie `mm_signed_out`, 10 minutes, cleared at the next signed-in status), and then `ssoAuto` is `false`. |
+| GET | `/api/auth/status` | – | `{ setupRequired, user, organizationName, localLogin, sso, suiteUrl, suiteTasks, canChangePassword }`. `suiteTasks` is `true` when action items can be sent as tasks to other apps (see [Action items as tasks](#action-items-as-tasks-in-other-apps)). `sso` is `{ providerName }` when single sign-on is on, otherwise `null`. With single sign-on only (`AUTH_LOCAL_LOGIN=false`) also `ssoAuto` and `signedOut`: `ssoAuto` is `true` when nobody is signed in and the sign-in page should go straight to `/auth/oidc/login`; the response then sets the 60-second cookie `mm_sso_auto`, and while it lasts `ssoAuto` is `false` (loop guard). `signedOut` is `true` after sign-out (cookie `mm_signed_out`, 10 minutes, cleared at the next signed-in status), and then `ssoAuto` is `false`. |
 | POST | `/api/auth/setup` | – | First administrator: `{ name, email, password, organizationName?, locale? }`. Only while no users exist. `404` with `AUTH_LOCAL_LOGIN=false`. |
 | POST | `/api/auth/login` | – | `{ email, password }`. Sets the session cookie. `401` on bad credentials, `429` when rate-limited. `404` with `AUTH_LOCAL_LOGIN=false`. |
 | POST | `/api/auth/logout` | – | Ends the session. For a single sign-on session the response has `logoutUrl`, the provider's sign-out address, where the client goes next. With single sign-on only it sets the `mm_signed_out` cookie, so the sign-in page shows a notice instead of going to the provider again. |
@@ -199,7 +199,84 @@ items with an `id` are updated, items without are added, and missing ones are de
 | DELETE | `/api/actions/:id` | E | |
 
 Each action item has a stored `status` (`open`, `in_progress`, `done`) and a computed `state`, which is
-`overdue` when it is not done and its `dueDate` is before today in the server's time zone.
+`overdue` when it is not done and its `dueDate` is before today in the server's time zone. `sentTasks` lists where
+the action item was sent as a task (see below), `[]` if nowhere.
+
+## Action items as tasks in other apps
+
+With `SUITE_TASK_URLS` and single sign-on set, editors can send an action item as a task to the JSP-IT Business
+Suite apps that take tasks, such as Business Checklists and Employee Onboarding. Without either setting these
+routes answer `404` and `suiteTasks` in `/api/auth/status` is `false`.
+
+The web client uses only the two routes below (session cookie and CSRF header, like every other route). The
+server calls the other apps' `GET /api/suite/tasks/targets` and `POST /api/suite/tasks` with the person's own
+access token from single sign-on, which it keeps, encrypted, with the session and refreshes when it expires within
+30 seconds. The token never reaches the browser. Each call to another app has a time limit of 5 seconds; the apps
+are asked in parallel, and one app failing never hides the others.
+
+| Method | Path | Role | Description |
+|---|---|---|---|
+| GET | `/api/suite-tasks/targets` | E | Where the person can send a task, per app. |
+| POST | `/api/actions/:id/suite-task` | E | `{ app, target }`: sends the action item to the target `target` of the app `app` and records it. |
+
+`GET /api/suite-tasks/targets`:
+
+```json
+{
+  "signIn": false,
+  "sources": [
+    { "app": "business-checklists", "name": "Business Checklists", "state": "ok", "targets": [{ "id": "new", "title": "New one-off checklist", "detail": "" }] },
+    { "app": null, "name": "Employee Onboarding", "state": "unavailable", "targets": [] }
+  ]
+}
+```
+
+- `signIn: true` means the person must sign in again (`/auth/oidc/login?next=<page>`) before tasks can be sent: the
+  session has no tokens (password sign-in, or a session from before version 0.5.0), the refresh failed, or an app
+  did not accept the token (`401`); that app is then left out of `sources`.
+- `state` per app: `ok`; `forbidden` when the person has no role in the app (`403`); `unsupported` when that app's
+  version has no task endpoint (`404`, `405`); `unavailable` for any other answer, a network error, a timeout or an
+  answer of the wrong shape. The web client names only `unavailable` apps and leaves the others out, as well as
+  apps that answer `ok` with no targets (the person may not add tasks there).
+- `app` and `name` come from the app's answer (`null` and a name from the configured host name when it did not
+  answer). The answers are checked: `contract` 1, an app id `^[a-z0-9-]{1,40}$`, at most 100 targets with ids
+  `^[A-Za-z0-9_.:-]{1,80}$` and plain-text titles and details; other targets are left out.
+
+`POST /api/actions/:id/suite-task` sends the app:
+
+```json
+{
+  "target": "new",
+  "title": "Order the year-end inventory list",
+  "detail": "Agreed in the weekly meeting.",
+  "due": "2026-12-15",
+  "assignee": "maija.virtanen@example.com",
+  "source": { "app": "meeting-minutes", "title": "Weekly meeting 7.12.2026", "url": "https://meetings.example.com/meetings/12" }
+}
+```
+
+with `Idempotency-Key: meeting-minutes:action:<action item id>:<app>`, `Authorization: Bearer <the person's access
+token>` and `Accept-Language` in the person's language.
+
+- `title` is the action item's title, shortened to 160 characters with an ellipsis; `detail` is the full title
+  when it was shortened, followed by the action item's details, at most 2000 characters.
+- `due` is the action item's deadline or `null`. `assignee` is the email of the responsible person: the linked
+  user's, or else that of the meeting's participant with the same name, or `null`. The other app decides whom the
+  task goes to.
+- `source.title` is the meeting's title and date in the person's language, `source.url` the meeting's page.
+
+The answer is always `200` with a state, so that the web client keeps the session:
+
+```json
+{ "state": "ok", "appName": "Business Checklists", "action": { "id": 3, "sentTasks": [{ "app": "business-checklists", "appName": "Business Checklists", "url": "https://checklists.example.com/checklists/981", "sentAt": "2026-12-08T10:00:00.000Z", "sentBy": "Maija Virtanen" }] } }
+```
+
+`action` is the whole action item. Other states: `sign_in`, `forbidden`, `unsupported`, `unavailable` (as above),
+`not_found` (the target no longer exists there) and `unknown_app` (no configured app answers as `app`); nothing is
+recorded for them. Sending again to the same app gives the same task there (the same idempotency key) and keeps one
+record per action item and app; the time and person of the first sending stay unless the app created a new task
+(the old one was deleted there). Only `http` and `https` task URLs are stored and linked. The action item's own
+status is not changed and nothing is synchronized back. Deleting the action item deletes its records.
 
 ## Templates
 

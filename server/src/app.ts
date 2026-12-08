@@ -15,6 +15,9 @@ import { registerAuthRoutes } from './routes/auth.ts';
 import { registerMeetingRoutes } from './routes/meetings.ts';
 import { registerAdminRoutes } from './routes/admin.ts';
 import { registerSsoRoutes } from './routes/sso.ts';
+import { registerSuiteTaskRoutes } from './routes/suite-tasks.ts';
+import { SuiteCalls } from './services/suite-calls.ts';
+import { SuiteTasks } from './services/suite-tasks.ts';
 
 export interface AppDeps {
   config: Config;
@@ -22,6 +25,8 @@ export interface AppDeps {
   /** Injected clock, so tests can control "today". */
   now?: () => Date;
   logger?: boolean | object;
+  /** fetch for calls to other JSP-IT Business Suite apps; tests pass a fake. */
+  fetch?: typeof fetch;
 }
 
 const SECURITY_HEADERS: Record<string, string> = {
@@ -38,16 +43,24 @@ const SECURITY_HEADERS: Record<string, string> = {
 export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
   const { config, db } = deps;
   const now = deps.now ?? (() => new Date());
+  const oidc = config.oidc ? new OidcClient(config.oidc) : null;
+  const meetings = new MeetingService(db, now, () => localDate(now()));
+  // Calling other JSP-IT Business Suite apps needs single sign-on (the person's own token) and the setting.
+  const suiteCalls = oidc && config.suiteTaskUrls.length > 0 ? new SuiteCalls({ db, oidc, now, fetch: deps.fetch }) : null;
   const ctx: AppContext = {
     config,
     db,
     now,
     today: () => localDate(now()),
-    meetings: new MeetingService(db, now, () => localDate(now())),
+    meetings,
     templates: new TemplateService(db, now),
     loginLimiter: new AttemptLimiter(10, 15 * 60_000),
-    oidc: config.oidc ? new OidcClient(config.oidc) : null,
+    oidc,
     pendingLogins: new PendingLogins(),
+    suiteCalls,
+    suiteTasks: suiteCalls
+      ? new SuiteTasks({ db, meetings, calls: suiteCalls, urls: config.suiteTaskUrls, publicUrl: config.publicUrl ?? '', now })
+      : null,
   };
 
   const app = Fastify({
@@ -109,6 +122,7 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
   await registerMeetingRoutes(app, ctx);
   await registerAdminRoutes(app, ctx);
   await registerSsoRoutes(app, ctx);
+  await registerSuiteTaskRoutes(app, ctx);
 
   app.all('/api/*', async () => {
     throw new HttpError(404, 'Not found', 'not_found');

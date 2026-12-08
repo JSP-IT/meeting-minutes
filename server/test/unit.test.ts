@@ -150,7 +150,7 @@ const meeting: MeetingDetail = {
     {
       id: 1, meetingId: 1, meetingTitle: '', meetingDate: '', agendaItemId: null, title: 'Send report', description: '',
       assigneeName: 'Mikko', assigneeUserId: null, dueDate: '2026-03-20', status: 'open', state: 'overdue',
-      completedAt: null, createdAt: '', updatedAt: '',
+      completedAt: null, createdAt: '', updatedAt: '', sentTasks: [],
     },
   ],
 };

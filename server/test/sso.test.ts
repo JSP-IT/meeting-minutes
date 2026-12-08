@@ -703,7 +703,7 @@ describe('configuration', () => {
     expect(c).toMatchObject({ oidc: null, localLogin: true, publicUrl: null, suiteUrl: null });
     const t = await makeApp();
     const status = (await new Client(t.app).get('/api/auth/status')).json();
-    expect(status).toEqual({ setupRequired: true, user: null, localLogin: true, sso: null, suiteUrl: null });
+    expect(status).toEqual({ setupRequired: true, user: null, localLogin: true, sso: null, suiteUrl: null, suiteTasks: false });
     expect((await t.app.inject({ method: 'GET', url: '/auth/oidc/login' })).statusCode).toBe(404);
     expect((await t.app.inject({ method: 'GET', url: '/auth/oidc/callback?state=x&code=y' })).statusCode).toBe(404);
   });

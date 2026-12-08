@@ -6,6 +6,32 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-08
+
+The suite is now called JSP-IT Business Suite (it was JSP Business Suite).
+
+### Added
+
+- **Send as a task**: with `SUITE_TASK_URLS` and single sign-on, editors send an action item as a task to another
+  JSP-IT Business Suite app, such as a new one-off checklist in Business Checklists or an onboarding plan in
+  Employee Onboarding. The task gets the action item's title (shortened to 160 characters, the full text in its
+  details), deadline, the responsible person's email and a link back to the meeting. The action item shows "Sent to
+  <app>" with a link to the task, on the meeting and in the action item list. Sending again to the same app gives
+  the same task (`Idempotency-Key: meeting-minutes:action:<id>:<app>`); the action item's own status stays
+  independent.
+- `GET /api/suite-tasks/targets` and `POST /api/actions/:id/suite-task` for the web client; `suiteTasks` in
+  `/api/auth/status`.
+- The app calls the other apps with the person's own access token: at single sign-on it keeps the access token,
+  refresh token and expiry with the session, encrypted with a key derived from the session cookie, and refreshes
+  the access token at the provider when it expires within 30 seconds, once per session at a time. A session without
+  tokens or with a failed refresh gets a "sign in again" link. Calls have a 5-second time limit, run in parallel,
+  and one app failing never hides the others.
+
+### Changed
+
+- The database gets a column for the session's encrypted provider tokens and a table for the action items sent as
+  tasks (migration 4, applied automatically). Sessions from before this version need to sign in again to send tasks.
+
 ## [0.4.0] - 2026-12-08
 
 ### Added
@@ -81,7 +107,8 @@ First release.
 - Unit, integration and component tests; GitHub Actions CI with lint, type check, tests, build, license check,
   dependency audit and Docker smoke test; tag-triggered release workflow.
 
-[Unreleased]: https://github.com/JSP-IT/meeting-minutes/compare/v0.4.0...HEAD
+[Unreleased]: https://github.com/JSP-IT/meeting-minutes/compare/v0.5.0...HEAD
+[0.5.0]: https://github.com/JSP-IT/meeting-minutes/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/JSP-IT/meeting-minutes/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/JSP-IT/meeting-minutes/compare/v0.2.1...v0.3.0
 [0.2.1]: https://github.com/JSP-IT/meeting-minutes/compare/v0.2.0...v0.2.1

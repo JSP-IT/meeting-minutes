@@ -44,6 +44,12 @@ export const suiteAgendaQuery = z
 /** Query of the JSP-IT Business Suite demo data: the time zone that defines "today" for the demo dates. */
 export const suiteDemoQuery = z.object({ tz: timeZone.optional() });
 
+/** Sending an action item as a task: the app (its id in the targets answer) and the target there. */
+export const suiteTaskBody = z.object({
+  app: z.string().regex(/^[a-z0-9-]{1,40}$/, 'Invalid app'),
+  target: z.string().regex(/^[A-Za-z0-9_.:-]{1,80}$/, 'Invalid target'),
+});
+
 export const id = z.coerce.number().int().positive().max(Number.MAX_SAFE_INTEGER);
 export const idParams = z.object({ id });
 

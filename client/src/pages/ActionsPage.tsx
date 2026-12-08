@@ -6,6 +6,7 @@ import type { ActionItem } from '../api/types.ts';
 import { useAuth } from '../auth.tsx';
 import { useI18n, type MessageKey } from '../i18n/index.tsx';
 import { ActionStateBadge, Card, EmptyState, ErrorNotice, Loading, PageHeader, useLoader } from '../components/ui.tsx';
+import { SentTasks } from '../components/SuiteTasks.tsx';
 
 const FILTERS: { key: string; label: MessageKey }[] = [
   { key: 'pending', label: 'actions.filter.pending' },
@@ -108,6 +109,7 @@ export function ActionsPage() {
                     {t('actions.fromMeeting')}: <Link to={`/meetings/${a.meetingId}?tab=actions`}>{a.meetingTitle}</Link> ({formatDate(a.meetingDate)})
                   </span>
                 </div>
+                <SentTasks tasks={a.sentTasks} />
               </div>
               <div className="action-card__side">
                 <ActionStateBadge state={a.state} />

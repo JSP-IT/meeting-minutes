@@ -86,9 +86,9 @@ export async function registerSsoRoutes(app: FastifyInstance, ctx: AppContext): 
       req.log.info({ error: params.get('error') }, 'single sign-on refused by the provider');
       return errorPage(req, reply, 400, 'failed', cookies);
     }
-    let result: { identity: Identity; idToken: string };
+    let result: Awaited<ReturnType<typeof oidc.finish>>;
     try {
-      result = await oidc.finish(query, pending);
+      result = await oidc.finish(query, pending, ctx.now().getTime());
     } catch (err) {
       if (err instanceof OidcUnavailableError) return errorPage(req, reply, 503, 'unavailable', cookies);
       req.log.warn({ err }, 'single sign-on failed');
@@ -101,7 +101,9 @@ export async function registerSsoRoutes(app: FastifyInstance, ctx: AppContext): 
       req.log.info({ reason: link.reason }, 'single sign-on refused');
       return errorPage(req, reply, 403, link.reason, cookies);
     }
-    const token = createSession(ctx.db, link.userId, policy, ctx.now(), result.idToken);
+    // The person's own tokens are kept (encrypted, server-side) only when the app calls other JSP-IT Business Suite apps.
+    const keep = ctx.suiteCalls !== null && result.tokens.accessToken !== '';
+    const token = createSession(ctx.db, link.userId, policy, ctx.now(), result.idToken, keep ? result.tokens : null);
     // Setting the SameSite=Strict session cookie works here; the browser sends it from the next same-site request on,
     // which is the web client's first API call after this redirect.
     cookies.push(sessionCookie(token, ctx.config, maxAge));
