@@ -4,7 +4,8 @@ All endpoints are under `/api` and use JSON. Except for `/api/health`, `/api/aut
 `/api/auth/login`, they require a signed-in session (cookie `mm_session`).
 
 Every `POST`, `PUT`, `PATCH` and `DELETE` request must send the header `X-Requested-With: meeting-minutes`;
-otherwise the server answers `403` with `{"error":"csrf"}`.
+otherwise the server answers `403` with `{"error":"csrf"}`. The JSP Business Suite endpoints under `/api/suite/`
+are the exception: they take only a bearer access token, never the session cookie.
 
 Errors have the form `{"error": "<code>", "message": "<text>"}`. Validation errors (`400`) also include
 `issues: [{ "path": "field.name", "message": "…" }]`.
@@ -98,6 +99,71 @@ Accept-Language: en
 - `activity` (`good`): action items marked done during the day, up to now, that are the person's own or come from
   a meeting the person takes part in (not of an archived meeting, like the action item list).
 - At most 50 items, sorted by `time`. Titles are cut to 160 characters.
+
+## JSP Business Suite agenda
+
+`GET /api/suite/agenda` gives the suite the person's agenda over a range of days, for its calendar views. It is
+authenticated like the summary, with the same errors, and every role may use it. `from` and `to` (`YYYY-MM-DD`,
+both required, `to` not before `from`, at most 92 days including both) choose the days and `tz` (optional, default
+the server's time zone) the time zone that defines them. Anything else gives `400` with `error: "validation"`.
+
+```
+GET /api/suite/agenda?from=2026-12-07&to=2026-12-13&tz=Europe/Helsinki
+Authorization: Bearer <access token>
+Accept-Language: en
+```
+
+```json
+{
+  "contract": 1,
+  "app": "meeting-minutes",
+  "from": "2026-12-07",
+  "to": "2026-12-13",
+  "items": [
+    { "id": "meeting:12", "kind": "agenda", "time": "2026-12-07T10:00:00+02:00", "end": "2026-12-07T11:00:00+02:00", "allDay": false, "title": "Weekly team meeting", "detail": "Meeting room 2", "tone": "neutral", "url": "https://meetings.example.com/meetings/12" },
+    { "id": "action:31:due", "kind": "agenda", "time": "2026-12-09T00:00:00+02:00", "allDay": true, "title": "Action item due: Send the offer", "detail": "Meeting: Sales meeting", "tone": "warning", "url": "https://meetings.example.com/meetings/11?tab=actions" }
+  ]
+}
+```
+
+The items are the feed's `agenda` items (see above) of every day in the range, with the same fields and ids, so the
+same meeting or action item has the same id in both. Meetings happen once; nothing repeats. At most 500 items,
+sorted by `time` and then `id`.
+
+## JSP Business Suite demo data
+
+The suite's administrators can fill the app with an example company's data and remove it again without touching
+real data. Authenticated like the summary; `GET` is open to every role, `POST` and `DELETE` need the `admin` role
+in the token (`403` otherwise). All three answer with the state after the request:
+
+```json
+{ "contract": 1, "app": "meeting-minutes", "demo": { "present": true, "items": 187 } }
+```
+
+`items` is the number of demo rows in the database (users, templates and their agenda, meetings with their
+participants, agenda, decisions and action items, and a filled-in organization name), `0` without demo data.
+
+| Method | Path | Role | Description |
+|---|---|---|---|
+| GET | `/api/suite/demo` | V | Whether demo data is there. |
+| POST | `/api/suite/demo?tz=<IANA zone>` | A | Adds the demo data, replacing any that is there, in the language of `Accept-Language`. Dates are relative to today in `tz` (default: the server's time zone); an invalid `tz` gives `400`. |
+| DELETE | `/api/suite/demo` | A | Removes every demo row and nothing else. |
+
+The demo is "Example Ltd" (in Finnish "Esimerkki Oy"): five disabled demo users with `@demo.invalid` addresses, three
+meeting templates, 16 meetings from three months ago to two months ahead (held ones with minutes, decisions and
+action items, one cancelled, one archived, planned ones with agendas) and 21 action items, some overdue, some due
+today and some done earlier today. The administrator who adds it is a participant and has action items of their
+own, so the suite's summary, feed and agenda have something to show for them.
+
+- Every row the demo adds has `demo = 1` in its table, and only those rows are removed. A real meeting made from a
+  demo template keeps its agenda and loses the link to the template; a real participant entry or action item that
+  names a demo user keeps the name and loses the link to the user; items someone added inside a demo meeting go with
+  it, as when a meeting is deleted.
+- Demo users have no single sign-on subject and no password and are disabled. They cannot sign in with a password,
+  even if enabled later, and single sign-on never links a person to them.
+- An empty organization name is set to the example company's and emptied again when the demo is removed, unless
+  someone has changed it in the meantime.
+- Demo data never triggers a notification: the app sends no email, reminders or webhooks at all.
 
 ## Meetings
 

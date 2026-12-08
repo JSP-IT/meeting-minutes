@@ -13,7 +13,7 @@ Everything runs on your own server with a single SQLite file. No external AI ser
 
 ![Dashboard with upcoming meetings, open and overdue action items and recent decisions](docs/screenshots/dashboard.png)
 
-> **Status: v0.3.0.** Adds the feed of the person's meetings and action items for the day to the [JSP Business Suite](https://github.com/JSP-IT/jsp-business-suite) dashboard. Version 0.2.0 added single sign-on (OpenID Connect) and the suite integration. See the [changelog](CHANGELOG.md).
+> **Status: v0.4.0.** Adds removable demo data and the person's agenda over a range of days for [JSP Business Suite](https://github.com/JSP-IT/jsp-business-suite). Version 0.3.0 added the suite dashboard's feed, and 0.2.0 single sign-on (OpenID Connect) and the suite integration. See the [changelog](CHANGELOG.md).
 
 ## Contents
 
@@ -53,9 +53,9 @@ Everything runs on your own server with a single SQLite file. No external AI ser
 - **Responsive**: works on phones, tablets and desktops, with a collapsible navigation menu on small screens.
 - **Security**: sign-in with scrypt-hashed passwords, roles, CSRF protection, strict Content-Security-Policy,
   input validation on every endpoint. See [Security](#security).
-- **Single sign-on**: optional sign-in through an OpenID Connect provider such as Keycloak, and a summary and the
-  day's meetings and action items for the [JSP Business Suite](https://github.com/JSP-IT/jsp-business-suite)
-  dashboard. See
+- **Single sign-on**: optional sign-in through an OpenID Connect provider such as Keycloak, and a summary, the
+  day's meetings and action items, the person's agenda and removable demo data for the
+  [JSP Business Suite](https://github.com/JSP-IT/jsp-business-suite). See
   [Single sign-on and JSP Business Suite](#single-sign-on-and-jsp-business-suite).
 
 ## Screenshots
@@ -87,7 +87,7 @@ Open <http://localhost:3000>. On the first visit the app asks you to create the 
 The database lives in the `meeting-minutes-data` volume.
 
 Ready-made images for `linux/amd64` and `linux/arm64` are published with each release as
-`ghcr.io/jsp-it/meeting-minutes:<version>` (for example `0.3.0`, or `0.3` for the latest 0.3 release).
+`ghcr.io/jsp-it/meeting-minutes:<version>` (for example `0.4.0`, or `0.4` for the latest 0.4 release).
 
 To try it with sample data instead (three demo users, templates and meetings), load it before creating any
 account:
@@ -111,7 +111,7 @@ Download `meeting-minutes-vX.Y.Z.tar.gz` from [Releases](https://github.com/JSP-
 it against `SHA256SUMS`, then:
 
 ```bash
-tar xzf meeting-minutes-v0.3.0.tar.gz && cd meeting-minutes-v0.3.0
+tar xzf meeting-minutes-v0.4.0.tar.gz && cd meeting-minutes-v0.4.0
 npm ci --omit=dev --workspace=server
 cd server && NODE_ENV=production COOKIE_SECURE=false node dist/index.js
 ```
@@ -185,9 +185,9 @@ All settings are environment variables; see [.env.example](.env.example).
 | `SESSION_IDLE_MINUTES` | `480` | Sign out after this much inactivity |
 | `SESSION_MAX_HOURS` | `168` | Maximum session length |
 | `ADMIN_EMAIL`, `ADMIN_PASSWORD`, `ADMIN_NAME` | – | Create the first administrator on start-up (only when there are no users) |
-| `TZ` | system | Time zone that decides when an action item becomes overdue, and of meeting times in the suite feed |
+| `TZ` | system | Time zone that decides when an action item becomes overdue, and of meeting times in the suite feed and agenda |
 | `LOG_LEVEL` | `info` | `fatal`, `error`, `warn`, `info`, `debug` |
-| `PUBLIC_URL` | – | The app's public address, for example `https://meetings.example.com`. Required with `OIDC_ISSUER`: the sign-in redirect addresses and the suite summary and feed links are built from it. |
+| `PUBLIC_URL` | – | The app's public address, for example `https://meetings.example.com`. Required with `OIDC_ISSUER`: the sign-in redirect addresses and the suite summary, feed and agenda links are built from it. |
 | `OIDC_ISSUER` | – | Single sign-on provider, for example `https://auth.example.com/realms/jsp-suite`. Turns single sign-on on; needs `PUBLIC_URL`. See [Single sign-on](#single-sign-on-and-jsp-business-suite). |
 | `OIDC_CLIENT_ID` | `meeting-minutes` | The app's client id at the provider. |
 | `OIDC_CLIENT_SECRET` | – | The client secret (or `OIDC_CLIENT_SECRET_FILE`, a file that holds it). |
@@ -216,8 +216,8 @@ The server enforces these permissions; the interface only hides what a user cann
 
 The app can sign people in through an OpenID Connect provider such as Keycloak, Microsoft Entra ID or any other
 standard provider. In [JSP Business Suite](https://github.com/JSP-IT/jsp-business-suite) this is set up for you:
-one sign-in for all the suite's apps, and the suite dashboard shows the app's numbers and the person's meetings
-and action items for the day.
+one sign-in for all the suite's apps, the suite dashboard shows the app's numbers and the person's meetings and
+action items for the day, and an administrator can fill the app with example data and remove it again.
 
 Register the app at the provider as a confidential client with:
 
@@ -250,7 +250,22 @@ Then set `OIDC_ISSUER`, `OIDC_CLIENT_ID`, `OIDC_CLIENT_SECRET` and `PUBLIC_URL` 
   own action items due on the day, and the action items marked done during the day (up to now) that are the
   person's own or come from the person's meetings. Archived and cancelled meetings are left out. Meeting times are
   read in the server's time zone (`TZ`) and given in `tz`. Without `date` and `tz` the day is today in the server's
-  time zone. It is authenticated like the summary. See the suite's
+  time zone. It is authenticated like the summary.
+- **Suite agenda.** `GET /api/suite/agenda?from=YYYY-MM-DD&to=YYYY-MM-DD&tz=<IANA zone>` gives the feed's agenda
+  items (the person's meetings and own action items that are due) for every day from `from` to `to`, at most 92
+  days and 500 items, sorted by time, with the same ids as the feed. `from` and `to` are required; `tz` defaults to
+  the server's time zone. It is authenticated like the summary, for every role.
+- **Demo data.** `GET /api/suite/demo` tells any user with a role whether demo data is there and how many rows it
+  has. `POST /api/suite/demo?tz=<IANA zone>` (administrators) adds the example company's people, templates,
+  meetings with minutes, decisions and action items, in the language of `Accept-Language`, with dates around today
+  in `tz`; it replaces any demo data that is already there. The administrator who adds it takes part in the
+  meetings and has action items of their own (overdue, due today and done earlier today). `DELETE /api/suite/demo`
+  (administrators) removes it. Every row the demo adds is marked as demo data in the database, and removing it
+  deletes exactly those rows: real meetings that use a demo template or name a demo person keep their data and only
+  lose the link. The demo people have `.invalid` email addresses, no password and are disabled, so nobody can sign
+  in as them, also not by single sign-on. An empty organization name gets the example company's name until the demo
+  is removed. Demo data never triggers a notification: the app sends no email, reminders or webhooks at all, so
+  nothing goes out for demo records or to the demo people's addresses. See the suite's
   [integration contract](https://github.com/JSP-IT/jsp-business-suite/blob/main/docs/integration.md).
 
 ## Architecture
@@ -346,8 +361,8 @@ npm run licenses   # production dependency license check
 - Server tests (`server/test`): unit tests for validation, dates, passwords, exports and migrations, and
   integration tests that drive the HTTP API end to end, including the full acceptance flow (create a meeting,
   record decisions, assign and complete action items, export PDF and Markdown), roles, sessions and CSRF, and
-  single sign-on and the suite summary and feed against a fake OpenID Connect provider that runs inside the tests (no
-  network access).
+  single sign-on and the suite summary, feed, agenda and demo data against a fake OpenID Connect provider that runs
+  inside the tests (no network access).
 - Client tests (`client/test`): translations, accessible components and page behaviour with a mocked API.
 - Screenshots: `npm run seed && npm start`, then `node scripts/screenshots.mjs http://localhost:3000` (uses an
   installed Edge or Chrome through `playwright-core`).

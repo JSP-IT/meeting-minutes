@@ -103,7 +103,8 @@ export async function registerAuthRoutes(app: FastifyInstance, ctx: AppContext):
     if (keys.some((k) => ctx.loginLimiter.isBlocked(k))) {
       throw new HttpError(429, 'Too many failed sign-in attempts. Try again later.', 'rate_limited');
     }
-    const user = ctx.db.prepare('SELECT id, password_hash, disabled FROM users WHERE email = ?').get(body.email) as
+    // Demo users never sign in, even if someone enables them and gives them a password.
+    const user = ctx.db.prepare('SELECT id, password_hash, disabled FROM users WHERE email = ? AND demo = 0').get(body.email) as
       | { id: number; password_hash: string; disabled: number }
       | undefined;
     // Always run one hash verification so response time does not reveal whether the account exists or has a password
