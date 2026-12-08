@@ -1,6 +1,6 @@
 {
   "name": "meeting-minutes",
-  "version": "0.5.0",
+  "version": "0.6.0",
   "private": true,
   "description": "Lightweight, self-hosted meeting minutes, decisions and action-item tracking for small and medium-sized businesses.",
   "license": "MIT",

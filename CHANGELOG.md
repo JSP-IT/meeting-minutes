@@ -6,6 +6,20 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+## [0.6.0] - 2026-12-08
+
+### Added
+
+- `GET /api/suite/export`: everything of the organization's own as one JSON document for moving it to another
+  JSP-IT Business Suite installation: templates, meetings with their agenda, participants, decisions and action
+  items, the action items sent as tasks to other apps, the organization name and the users they refer to
+  (administrators). Records keep their ids; demo data, passwords, sessions, provider tokens and single sign-on
+  subjects are never exported.
+- `GET /api/suite/import` tells whether the app can take an import, and `POST /api/suite/import` loads an export
+  document into an app without records of its own, all or nothing (administrators). Users are matched by email
+  address or created without a password; demo data is removed first; the stored addresses of tasks in other suite
+  apps are rewritten with `urlRewrites`.
+
 ## [0.5.0] - 2026-12-08
 
 The suite is now called JSP-IT Business Suite (it was JSP Business Suite).
@@ -107,7 +121,8 @@ First release.
 - Unit, integration and component tests; GitHub Actions CI with lint, type check, tests, build, license check,
   dependency audit and Docker smoke test; tag-triggered release workflow.
 
-[Unreleased]: https://github.com/JSP-IT/meeting-minutes/compare/v0.5.0...HEAD
+[Unreleased]: https://github.com/JSP-IT/meeting-minutes/compare/v0.6.0...HEAD
+[0.6.0]: https://github.com/JSP-IT/meeting-minutes/compare/v0.5.0...v0.6.0
 [0.5.0]: https://github.com/JSP-IT/meeting-minutes/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/JSP-IT/meeting-minutes/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/JSP-IT/meeting-minutes/compare/v0.2.1...v0.3.0

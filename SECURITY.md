@@ -12,8 +12,8 @@ We aim to acknowledge reports within 5 business days and will agree on a fix and
 
 | Version | Supported |
 | --- | --- |
-| 0.5.x | Yes |
-| < 0.5 | No |
+| 0.6.x | Yes |
+| < 0.6 | No |
 
 ## Scope
 
@@ -26,9 +26,11 @@ service through a single request.
 
 - **Authentication:** every API endpoint except health, sign-in and first-run setup requires a session.
   Passwords are hashed with scrypt and a per-password salt. Failed sign-ins are rate-limited per IP and per
-  account. The JSP-IT Business Suite summary, feed, agenda and demo data endpoints accept only a bearer access token
-  of the configured provider (and so need no CSRF header); adding and removing demo data needs the `admin` role.
-  Demo users cannot sign in.
+  account. The JSP-IT Business Suite summary, feed, agenda, demo data, export and import endpoints accept only a
+  bearer access token of the configured provider (and so need no CSRF header); adding and removing demo data,
+  exporting and importing need the `admin` role. Demo users cannot sign in. The export holds no passwords,
+  sessions, provider tokens or single sign-on subjects, and users created by an import have no password; an import
+  is checked completely before anything is written, and only into an app without records of its own.
 - **Single sign-on (optional):** the authorization code flow with PKCE, `state` and `nonce`. The pending state is
   kept on the server and bound to the browser with a short-lived (10 minutes) `HttpOnly`, `SameSite=Lax` cookie;
   each state works once. ID tokens and access tokens are checked for their signature against the provider's key

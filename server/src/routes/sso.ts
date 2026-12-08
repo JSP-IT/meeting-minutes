@@ -1,4 +1,5 @@
-// Single sign-on and the JSP-IT Business Suite summary, feed, agenda and demo data endpoints (integration contract version 1).
+// Single sign-on and the JSP-IT Business Suite summary, feed, agenda, demo data, export and import endpoints (integration
+// contract version 1).
 import { timingSafeEqual } from 'node:crypto';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import type { AppContext } from '../http.ts';
@@ -10,6 +11,7 @@ import { pickLang, SSO_ERROR_CSS, ssoErrorPage, type SsoError } from '../auth/ss
 import type { Lang } from '../export/labels.ts';
 import { serverTimeZone } from '../services/dates.ts';
 import { addDemo, demoState, removeDemo } from '../services/suite-demo.ts';
+import { exportDocument, IMPORT_BODY_LIMIT, ImportRefused, importDocument, importStatus } from '../services/suite-export.ts';
 import { suiteAgendaItems, suiteFeedItems } from '../services/suite-feed.ts';
 import { APP_ID, APP_NAME, suiteSummaryItems } from '../services/suite-summary.ts';
 import { suiteAgendaQuery, suiteDemoQuery, suiteFeedQuery } from '../validation.ts';
@@ -186,11 +188,11 @@ export async function registerSsoRoutes(app: FastifyInstance, ctx: AppContext): 
 
   /** Demo data for the JSP-IT Business Suite: whether it is there (any role), add it again or remove it (administrators). */
   const demoAnswer = () => ({ contract: 1, app: APP_ID, demo: demoState(ctx.db) });
-  const suiteAdmin = async (req: FastifyRequest, reply: FastifyReply) => {
+  const suiteAdmin = async (req: FastifyRequest, reply: FastifyReply, message = 'Only administrators can change the demo data') => {
     const person = await suitePerson(req, reply);
     if (!person) return null;
     if (person.user.role !== 'admin') {
-      reply.status(403).send({ error: 'forbidden', message: 'Only administrators can change the demo data' });
+      reply.status(403).send({ error: 'forbidden', message });
       return null;
     }
     return person;
@@ -218,4 +220,43 @@ export async function registerSsoRoutes(app: FastifyInstance, ctx: AppContext): 
     removeDemo(ctx.db);
     return demoAnswer();
   });
+
+  /** Everything of the organization's own, for moving it to another suite installation (administrators). */
+  app.get('/api/suite/export', async (req, reply) => {
+    const person = await suiteAdmin(req, reply, 'Only administrators can export the data');
+    if (!person) return reply;
+    return exportDocument(ctx);
+  });
+
+  /** Whether the app can take an import: it has no own records (demo data does not count). Administrators. */
+  app.get('/api/suite/import', async (req, reply) => {
+    const person = await suiteAdmin(req, reply, 'Only administrators can import data');
+    if (!person) return reply;
+    return importStatus(ctx.db);
+  });
+
+  /**
+   * Loads an export document into an empty app, all or nothing (administrators). The person is checked before the
+   * body, which may be large, is read.
+   */
+  const importers = new WeakSet<FastifyRequest>();
+  app.post(
+    '/api/suite/import',
+    {
+      bodyLimit: IMPORT_BODY_LIMIT,
+      onRequest: async (req, reply) => {
+        if (!(await suiteAdmin(req, reply, 'Only administrators can import data'))) return reply;
+        importers.add(req);
+      },
+    },
+    async (req, reply) => {
+      if (!importers.has(req)) throw new HttpError(403, 'Only administrators can import data', 'forbidden');
+      try {
+        return importDocument(ctx, req.body);
+      } catch (err) {
+        if (err instanceof ImportRefused) return reply.status(err.status).send(err.body);
+        throw err;
+      }
+    },
+  );
 }
