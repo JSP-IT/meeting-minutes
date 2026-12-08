@@ -1,4 +1,4 @@
-// The JSP Business Suite demo data (/api/suite/demo) and agenda (/api/suite/agenda) endpoints.
+// The JSP-IT Business Suite demo data (/api/suite/demo) and agenda (/api/suite/agenda) endpoints.
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { ADMIN, Client, makeApp, setupAdmin, userClient, type TestApp } from './helpers.ts';
 import { person, startProvider, type FakeProvider } from './oidc-provider.ts';

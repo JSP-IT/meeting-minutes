@@ -4,7 +4,7 @@ All endpoints are under `/api` and use JSON. Except for `/api/health`, `/api/aut
 `/api/auth/login`, they require a signed-in session (cookie `mm_session`).
 
 Every `POST`, `PUT`, `PATCH` and `DELETE` request must send the header `X-Requested-With: meeting-minutes`;
-otherwise the server answers `403` with `{"error":"csrf"}`. The JSP Business Suite endpoints under `/api/suite/`
+otherwise the server answers `403` with `{"error":"csrf"}`. The JSP-IT Business Suite endpoints under `/api/suite/`
 are the exception: they take only a bearer access token, never the session cookie.
 
 Errors have the form `{"error": "<code>", "message": "<text>"}`. Validation errors (`400`) also include
@@ -35,9 +35,9 @@ These are browser navigations outside `/api`, available when `OIDC_ISSUER` is se
 | GET | `/auth/oidc/login?next=<path>` | Starts sign-in at the provider (authorization code flow with PKCE). `next` is a local path to return to. |
 | GET | `/auth/oidc/callback` | The provider returns here (`PUBLIC_URL/auth/oidc/callback`). Starts a session and redirects to `next`, or shows why sign-in failed (`400`, `403` or `503`). |
 
-## JSP Business Suite summary
+## JSP-IT Business Suite summary
 
-`GET /api/suite/summary` gives the [JSP Business Suite](https://github.com/JSP-IT/jsp-business-suite) dashboard the
+`GET /api/suite/summary` gives the [JSP-IT Business Suite](https://github.com/JSP-IT/jsp-business-suite) dashboard the
 person's numbers (integration contract version 1). It needs single sign-on (`404` otherwise) and a bearer access
 token of the provider whose audience includes the app's client; it uses no session cookie or CSRF header. The
 role comes from the token. `Accept-Language` chooses Finnish or English labels.
@@ -66,7 +66,7 @@ not done; `my_overdue_actions` and `overdue_actions` are `neutral` when zero. Er
 `WWW-Authenticate: Bearer` for a missing or invalid token, `403` for a person without a role in the app or a
 disabled user, `503` when the provider cannot be reached.
 
-## JSP Business Suite feed
+## JSP-IT Business Suite feed
 
 `GET /api/suite/feed` gives the suite dashboard's "Today" feed the person's meetings and action items for a day. It
 is authenticated like the summary above, with the same errors. `date` (`YYYY-MM-DD`) and `tz` (an IANA time zone
@@ -100,7 +100,7 @@ Accept-Language: en
   a meeting the person takes part in (not of an archived meeting, like the action item list).
 - At most 50 items, sorted by `time`. Titles are cut to 160 characters.
 
-## JSP Business Suite agenda
+## JSP-IT Business Suite agenda
 
 `GET /api/suite/agenda` gives the suite the person's agenda over a range of days, for its calendar views. It is
 authenticated like the summary, with the same errors, and every role may use it. `from` and `to` (`YYYY-MM-DD`,
@@ -130,7 +130,7 @@ The items are the feed's `agenda` items (see above) of every day in the range, w
 same meeting or action item has the same id in both. Meetings happen once; nothing repeats. At most 500 items,
 sorted by `time` and then `id`.
 
-## JSP Business Suite demo data
+## JSP-IT Business Suite demo data
 
 The suite's administrators can fill the app with an example company's data and remove it again without touching
 real data. Authenticated like the summary; `GET` is open to every role, `POST` and `DELETE` need the `admin` role

@@ -13,7 +13,7 @@ Everything runs on your own server with a single SQLite file. No external AI ser
 
 ![Dashboard with upcoming meetings, open and overdue action items and recent decisions](docs/screenshots/dashboard.png)
 
-> **Status: v0.4.0.** Adds removable demo data and the person's agenda over a range of days for [JSP Business Suite](https://github.com/JSP-IT/jsp-business-suite). Version 0.3.0 added the suite dashboard's feed, and 0.2.0 single sign-on (OpenID Connect) and the suite integration. See the [changelog](CHANGELOG.md).
+> **Status: v0.4.0.** Adds removable demo data and the person's agenda over a range of days for [JSP-IT Business Suite](https://github.com/JSP-IT/jsp-business-suite). Version 0.3.0 added the suite dashboard's feed, and 0.2.0 single sign-on (OpenID Connect) and the suite integration. See the [changelog](CHANGELOG.md).
 
 ## Contents
 
@@ -23,7 +23,7 @@ Everything runs on your own server with a single SQLite file. No external AI ser
 - [Usage](#usage)
 - [Configuration](#configuration)
 - [Roles and permissions](#roles-and-permissions)
-- [Single sign-on and JSP Business Suite](#single-sign-on-and-jsp-business-suite)
+- [Single sign-on and JSP-IT Business Suite](#single-sign-on-and-jsp-it-business-suite)
 - [Architecture](#architecture)
 - [Security](#security)
 - [Backup and restore](#backup-and-restore)
@@ -55,8 +55,8 @@ Everything runs on your own server with a single SQLite file. No external AI ser
   input validation on every endpoint. See [Security](#security).
 - **Single sign-on**: optional sign-in through an OpenID Connect provider such as Keycloak, and a summary, the
   day's meetings and action items, the person's agenda and removable demo data for the
-  [JSP Business Suite](https://github.com/JSP-IT/jsp-business-suite). See
-  [Single sign-on and JSP Business Suite](#single-sign-on-and-jsp-business-suite).
+  [JSP-IT Business Suite](https://github.com/JSP-IT/jsp-business-suite). See
+  [Single sign-on and JSP-IT Business Suite](#single-sign-on-and-jsp-it-business-suite).
 
 ## Screenshots
 
@@ -188,12 +188,12 @@ All settings are environment variables; see [.env.example](.env.example).
 | `TZ` | system | Time zone that decides when an action item becomes overdue, and of meeting times in the suite feed and agenda |
 | `LOG_LEVEL` | `info` | `fatal`, `error`, `warn`, `info`, `debug` |
 | `PUBLIC_URL` | – | The app's public address, for example `https://meetings.example.com`. Required with `OIDC_ISSUER`: the sign-in redirect addresses and the suite summary, feed and agenda links are built from it. |
-| `OIDC_ISSUER` | – | Single sign-on provider, for example `https://auth.example.com/realms/jsp-suite`. Turns single sign-on on; needs `PUBLIC_URL`. See [Single sign-on](#single-sign-on-and-jsp-business-suite). |
+| `OIDC_ISSUER` | – | Single sign-on provider, for example `https://auth.example.com/realms/jsp-suite`. Turns single sign-on on; needs `PUBLIC_URL`. See [Single sign-on](#single-sign-on-and-jsp-it-business-suite). |
 | `OIDC_CLIENT_ID` | `meeting-minutes` | The app's client id at the provider. |
 | `OIDC_CLIENT_SECRET` | – | The client secret (or `OIDC_CLIENT_SECRET_FILE`, a file that holds it). |
-| `OIDC_PROVIDER_NAME` | – | Name on the sign-in button, for example `JSP Business Suite`. |
+| `OIDC_PROVIDER_NAME` | – | Name on the sign-in button, for example `JSP-IT Business Suite`. |
 | `AUTH_LOCAL_LOGIN` | `true` | `false` turns off password sign-in, the first-run setup page and user and password management when single sign-on is on. |
-| `SUITE_URL` | – | Address of the JSP Business Suite dashboard, linked from the navigation. |
+| `SUITE_URL` | – | Address of the JSP-IT Business Suite dashboard, linked from the navigation. |
 
 Administrators set the **organization name** shown on exported minutes under *Settings*.
 
@@ -212,10 +212,10 @@ Administrators set the **organization name** shown on exported minutes under *Se
 
 The server enforces these permissions; the interface only hides what a user cannot do.
 
-## Single sign-on and JSP Business Suite
+## Single sign-on and JSP-IT Business Suite
 
 The app can sign people in through an OpenID Connect provider such as Keycloak, Microsoft Entra ID or any other
-standard provider. In [JSP Business Suite](https://github.com/JSP-IT/jsp-business-suite) this is set up for you:
+standard provider. In [JSP-IT Business Suite](https://github.com/JSP-IT/jsp-business-suite) this is set up for you:
 one sign-in for all the suite's apps, the suite dashboard shows the app's numbers and the person's meetings and
 action items for the day, and an administrator can fill the app with example data and remove it again.
 

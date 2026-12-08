@@ -1,4 +1,4 @@
-// The person's day in this app for the JSP Business Suite dashboard's "Today" feed, and their agenda over a range of
+// The person's day in this app for the JSP-IT Business Suite dashboard's "Today" feed, and their agenda over a range of
 // days (integration contract version 1).
 import type { SessionUser } from '../auth/sessions.ts';
 import type { Lang } from '../export/labels.ts';

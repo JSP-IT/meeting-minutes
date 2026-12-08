@@ -142,7 +142,7 @@ const toAction = (r: ActionRow, today: string): ActionItem => ({
 const ACTION_SELECT = `SELECT a.*, m.title AS meeting_title, m.meeting_date
   FROM action_items a JOIN meetings m ON m.id = a.meeting_id`;
 
-/** A meeting of the JSP Business Suite feed and agenda. */
+/** A meeting of the JSP-IT Business Suite feed and agenda. */
 export interface SuiteMeetingRow {
   id: number;
   title: string;
@@ -152,7 +152,7 @@ export interface SuiteMeetingRow {
   location: string;
 }
 
-/** An action item of the JSP Business Suite feed and agenda. */
+/** An action item of the JSP-IT Business Suite feed and agenda. */
 export interface SuiteActionRow {
   id: number;
   title: string;
@@ -712,7 +712,7 @@ export class MeetingService {
   }
 
   /**
-   * Counts for the JSP Business Suite summary. They match the meeting and action item lists the summary links to:
+   * Counts for the JSP-IT Business Suite summary. They match the meeting and action item lists the summary links to:
    * planned meetings in the next `days` days, and open action items (not done) that are the user's, the user's and
    * overdue, and overdue.
    */
@@ -733,7 +733,7 @@ export class MeetingService {
   }
 
   /**
-   * Agenda data of the JSP Business Suite feed and agenda, at most `limit` of each:
+   * Agenda data of the JSP-IT Business Suite feed and agenda, at most `limit` of each:
    *
    * - meetings dated `fromDate` to `toDate` that the user takes part in (a participant linked to the user or with the
    *   user's email address), neither archived nor cancelled;

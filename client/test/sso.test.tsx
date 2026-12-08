@@ -6,7 +6,7 @@ import { browser } from '../src/browser.ts';
 import { editor, mockFetch, renderWithProviders } from './helpers.tsx';
 
 const admin = { ...editor, id: 1, name: 'Anna Admin', email: 'admin@example.com', role: 'admin' };
-const sso = { providerName: 'JSP Business Suite' };
+const sso = { providerName: 'JSP-IT Business Suite' };
 const dashboard = {
   today: '2026-06-10',
   upcoming: [],
@@ -20,7 +20,7 @@ describe('single sign-on', () => {
   it('offers only single sign-on when password sign-in is off', async () => {
     mockFetch((url) => (url === '/api/auth/status' ? { body: { setupRequired: false, user: null, localLogin: false, sso } } : undefined));
     renderWithProviders(<AppRoutes />, { path: '/actions?status=overdue' });
-    const button = await screen.findByRole('link', { name: 'Sign in with JSP Business Suite' });
+    const button = await screen.findByRole('link', { name: 'Sign in with JSP-IT Business Suite' });
     expect(button).toHaveAttribute('href', `/auth/oidc/login?next=${encodeURIComponent('/actions?status=overdue')}`);
     expect(screen.queryByLabelText('Password')).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Sign in' })).not.toBeInTheDocument();
@@ -50,7 +50,7 @@ describe('single sign-on', () => {
       return undefined;
     });
     renderWithProviders(<AppRoutes />);
-    expect(await screen.findByRole('link', { name: 'Back to JSP Business Suite' })).toHaveAttribute('href', 'https://suite.example.test');
+    expect(await screen.findByRole('link', { name: 'Back to JSP-IT Business Suite' })).toHaveAttribute('href', 'https://suite.example.test');
     await userEvent.click(screen.getByRole('button', { name: 'Sign out' }));
     await waitFor(() => expect(assign).toHaveBeenCalledWith('https://auth.example.test/logout?id_token_hint=x'));
   });
@@ -60,7 +60,7 @@ describe('single sign-on', () => {
     mockFetch((url) => (url === '/api/auth/status' ? { body: { setupRequired: false, user: null, localLogin: false, sso, ssoAuto: true } } : undefined));
     renderWithProviders(<AppRoutes />, { path: '/actions?status=overdue' });
     await waitFor(() => expect(assign).toHaveBeenCalledWith(`/auth/oidc/login?next=${encodeURIComponent('/actions?status=overdue')}`));
-    expect(screen.queryByRole('link', { name: 'Sign in with JSP Business Suite' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Sign in with JSP-IT Business Suite' })).not.toBeInTheDocument();
   });
 
   it('goes to single sign-on from the start page with next=/', async () => {
@@ -75,7 +75,7 @@ describe('single sign-on', () => {
     mockFetch((url) => (url === '/api/auth/status' ? { body: { setupRequired: false, user: null, localLogin: false, sso, ssoAuto: false, signedOut: true } } : undefined));
     renderWithProviders(<AppRoutes />, { locale: 'fi' });
     expect(await screen.findByText('Olet kirjautunut ulos.')).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Kirjaudu: JSP Business Suite' })).toHaveAttribute('href', '/auth/oidc/login?next=%2F');
+    expect(screen.getByRole('link', { name: 'Kirjaudu: JSP-IT Business Suite' })).toHaveAttribute('href', '/auth/oidc/login?next=%2F');
     expect(assign).not.toHaveBeenCalled();
   });
 
@@ -90,7 +90,7 @@ describe('single sign-on', () => {
     renderWithProviders(<AppRoutes />);
     await userEvent.click(await screen.findByRole('button', { name: 'Sign out' }));
     expect(await screen.findByText('You have signed out.')).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Sign in with JSP Business Suite' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Sign in with JSP-IT Business Suite' })).toBeInTheDocument();
     expect(assign).not.toHaveBeenCalled();
   });
 
@@ -103,12 +103,12 @@ describe('single sign-on', () => {
     });
     renderWithProviders(<AppRoutes />);
     expect(await screen.findByText('Your session has ended. Please sign in again.')).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Sign in with JSP Business Suite' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Sign in with JSP-IT Business Suite' })).toBeInTheDocument();
     cleanup();
     // The loop guard: the server leaves ssoAuto off for a minute after going to single sign-on.
     mockFetch((url) => (url === '/api/auth/status' ? { body: { setupRequired: false, user: null, localLogin: false, sso, ssoAuto: false } } : undefined));
     renderWithProviders(<AppRoutes />, { path: '/meetings' });
-    expect(await screen.findByRole('link', { name: 'Sign in with JSP Business Suite' })).toHaveAttribute('href', '/auth/oidc/login?next=%2Fmeetings');
+    expect(await screen.findByRole('link', { name: 'Sign in with JSP-IT Business Suite' })).toHaveAttribute('href', '/auth/oidc/login?next=%2Fmeetings');
     expect(screen.queryByText('You have signed out.')).not.toBeInTheDocument();
     expect(assign).not.toHaveBeenCalled();
   });
@@ -118,7 +118,7 @@ describe('single sign-on', () => {
     mockFetch((url) => (url === '/api/auth/status' ? { body: { setupRequired: false, user: null, localLogin: true, sso, ssoAuto: true, signedOut: true } } : undefined));
     renderWithProviders(<AppRoutes />);
     expect(await screen.findByLabelText('Password')).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Sign in with JSP Business Suite' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Sign in with JSP-IT Business Suite' })).toBeInTheDocument();
     expect(screen.queryByText('You have signed out.')).not.toBeInTheDocument();
     expect(assign).not.toHaveBeenCalled();
   });

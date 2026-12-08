@@ -26,7 +26,7 @@ service through a single request.
 
 - **Authentication:** every API endpoint except health, sign-in and first-run setup requires a session.
   Passwords are hashed with scrypt and a per-password salt. Failed sign-ins are rate-limited per IP and per
-  account. The JSP Business Suite summary, feed, agenda and demo data endpoints accept only a bearer access token
+  account. The JSP-IT Business Suite summary, feed, agenda and demo data endpoints accept only a bearer access token
   of the configured provider (and so need no CSRF header); adding and removing demo data needs the `admin` role.
   Demo users cannot sign in.
 - **Single sign-on (optional):** the authorization code flow with PKCE, `state` and `nonce`. The pending state is
