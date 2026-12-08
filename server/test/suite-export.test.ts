@@ -292,17 +292,17 @@ describe('suite export and import', () => {
       expect(res.json()).toEqual({ error: 'unsupported_format' });
     }
     const broken: [string, (d: Doc) => void, RegExp][] = [
-      ['a missing meeting', (d) => ((d.data.decisions[0] as { meetingId: number }).meetingId = 999), /decisions\.0\.meetingId: No meetings with id 999/],
-      ['an unknown user', (d) => ((d.data.actionItemTasks[0] as { sentBy: string }).sentBy = 'u99'), /actionItemTasks\.0\.sentBy: Unknown user u99/],
-      ['a duplicate id', (d) => d.data.templates.push({ ...d.data.templates[0]! }), /templates\.1: Duplicate id/],
-      ['a duplicate task', (d) => d.data.actionItemTasks.push({ ...d.data.actionItemTasks[0]! }), /actionItemTasks\.2: Duplicate record/],
+      ['a missing meeting', (d) => ((d.data.decisions![0] as { meetingId: number }).meetingId = 999), /decisions\.0\.meetingId: No meetings with id 999/],
+      ['an unknown user', (d) => ((d.data.actionItemTasks![0] as { sentBy: string }).sentBy = 'u99'), /actionItemTasks\.0\.sentBy: Unknown user u99/],
+      ['a duplicate id', (d) => d.data.templates!.push({ ...d.data.templates![0]! }), /templates\.1: Duplicate id/],
+      ['a duplicate task', (d) => d.data.actionItemTasks!.push({ ...d.data.actionItemTasks![0]! }), /actionItemTasks\.2: Duplicate record/],
       ['a duplicate email', (d) => d.users.push({ ...d.users[0]!, ref: 'u9', email: 'ADMIN@example.com' }), /users\.3\.email: Duplicate email/],
-      ['a wrong type', (d) => ((d.data.meetings[0] as { meetingDate: unknown }).meetingDate = 20260601), /meetings\.0\.meetingDate/],
-      ['an invalid status', (d) => ((d.data.actionItems[0] as { status: string }).status = 'lost'), /actionItems\.0\.status/],
-      ['a too long title', (d) => ((d.data.meetings[0] as { title: string }).title = 'x'.repeat(201)), /meetings\.0\.title/],
-      ['times in the wrong order', (d) => ((d.data.meetings[0] as { endTime: string }).endTime = '08:00'), /meetings\.0\.endTime/],
-      ['an agenda item of another meeting', (d) => ((d.data.decisions[1] as { agendaItemId: number }).agendaItemId = (d.data.agendaItems[0] as { id: number }).id + 1000), /decisions\.1\.agendaItemId/],
-      ['a task address that is not http', (d) => ((d.data.actionItemTasks[0] as { taskUrl: string }).taskUrl = 'javascript:alert(1)'), /actionItemTasks\.0\.taskUrl/],
+      ['a wrong type', (d) => ((d.data.meetings![0] as { meetingDate: unknown }).meetingDate = 20260601), /meetings\.0\.meetingDate/],
+      ['an invalid status', (d) => ((d.data.actionItems![0] as { status: string }).status = 'lost'), /actionItems\.0\.status/],
+      ['a too long title', (d) => ((d.data.meetings![0] as { title: string }).title = 'x'.repeat(201)), /meetings\.0\.title/],
+      ['times in the wrong order', (d) => ((d.data.meetings![0] as { endTime: string }).endTime = '08:00'), /meetings\.0\.endTime/],
+      ['an agenda item of another meeting', (d) => ((d.data.decisions![1] as { agendaItemId: number }).agendaItemId = (d.data.agendaItems![0] as { id: number }).id + 1000), /decisions\.1\.agendaItemId/],
+      ['a task address that is not http', (d) => ((d.data.actionItemTasks![0] as { taskUrl: string }).taskUrl = 'javascript:alert(1)'), /actionItemTasks\.0\.taskUrl/],
       ['a missing table', (d) => delete (d.data as Record<string, unknown>).actionItemTasks, /data\.actionItemTasks/],
     ];
     for (const [what, change, detail] of broken) {
@@ -316,7 +316,7 @@ describe('suite export and import', () => {
     const other = copy();
     const weeklyAgenda = (other.data.agendaItems as { id: number; meetingId: number }[])[0]!;
     (other.data.decisions as { meetingId: number; agendaItemId: number | null }[]).push({
-      ...(other.data.decisions[0] as { meetingId: number; agendaItemId: number | null }),
+      ...(other.data.decisions![0] as { meetingId: number; agendaItemId: number | null }),
       id: 900,
       meetingId: (other.data.meetings as { id: number }[]).find((m) => m.id !== weeklyAgenda.meetingId)!.id,
       agendaItemId: weeklyAgenda.id,
