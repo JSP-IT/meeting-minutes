@@ -29,20 +29,26 @@ export const time = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'Expected HH:M
 /** An IANA time zone the runtime knows, e.g. Europe/Helsinki. */
 export const timeZone = z.string().max(64).refine(isTimeZone, 'Unknown time zone');
 
-/** Query of the JSP Business Suite feed: the day and the time zone that defines it, both optional. */
+/** Query of the JSP-IT Business Suite feed: the day and the time zone that defines it, both optional. */
 export const suiteFeedQuery = z.object({ date: isoDate.optional(), tz: timeZone.optional() });
 
-/** The longest range of the JSP Business Suite agenda, in days including both ends. */
+/** The longest range of the JSP-IT Business Suite agenda, in days including both ends. */
 export const MAX_AGENDA_DAYS = 92;
 
-/** Query of the JSP Business Suite agenda: the days from `from` to `to` (both required, inclusive) in the zone `tz`. */
+/** Query of the JSP-IT Business Suite agenda: the days from `from` to `to` (both required, inclusive) in the zone `tz`. */
 export const suiteAgendaQuery = z
   .object({ from: isoDate, to: isoDate, tz: timeZone.optional() })
   .refine((q) => q.to >= q.from, { message: 'Must not be before from', path: ['to'] })
   .refine((q) => daysBetween(q.from, q.to) < MAX_AGENDA_DAYS, { message: `At most ${MAX_AGENDA_DAYS} days`, path: ['to'] });
 
-/** Query of the JSP Business Suite demo data: the time zone that defines "today" for the demo dates. */
+/** Query of the JSP-IT Business Suite demo data: the time zone that defines "today" for the demo dates. */
 export const suiteDemoQuery = z.object({ tz: timeZone.optional() });
+
+/** Sending an action item as a task: the app (its id in the targets answer) and the target there. */
+export const suiteTaskBody = z.object({
+  app: z.string().regex(/^[a-z0-9-]{1,40}$/, 'Invalid app'),
+  target: z.string().regex(/^[A-Za-z0-9_.:-]{1,80}$/, 'Invalid target'),
+});
 
 export const id = z.coerce.number().int().positive().max(Number.MAX_SAFE_INTEGER);
 export const idParams = z.object({ id });

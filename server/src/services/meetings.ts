@@ -74,6 +74,17 @@ export interface ActionItem {
   completedAt: string | null;
   createdAt: string;
   updatedAt: string;
+  /** Where the action item was sent as a task (JSP-IT Business Suite), one entry per app. */
+  sentTasks: SentTask[];
+}
+/** An action item sent as a task to another JSP-IT Business Suite app. `url` is '' when the app gave no http(s) link. */
+export interface SentTask {
+  app: string;
+  appName: string;
+  url: string;
+  sentAt: string;
+  /** Name of the user who sent it, or null if the user has been deleted. */
+  sentBy: string | null;
 }
 export interface MeetingDetail extends Omit<MeetingSummary, 'openActions' | 'decisionCount'> {
   description: string;
@@ -137,12 +148,13 @@ const toAction = (r: ActionRow, today: string): ActionItem => ({
   completedAt: r.completed_at,
   createdAt: r.created_at,
   updatedAt: r.updated_at,
+  sentTasks: [],
 });
 
 const ACTION_SELECT = `SELECT a.*, m.title AS meeting_title, m.meeting_date
   FROM action_items a JOIN meetings m ON m.id = a.meeting_id`;
 
-/** A meeting of the JSP Business Suite feed and agenda. */
+/** A meeting of the JSP-IT Business Suite feed and agenda. */
 export interface SuiteMeetingRow {
   id: number;
   title: string;
@@ -152,7 +164,7 @@ export interface SuiteMeetingRow {
   location: string;
 }
 
-/** An action item of the JSP Business Suite feed and agenda. */
+/** An action item of the JSP-IT Business Suite feed and agenda. */
 export interface SuiteActionRow {
   id: number;
   title: string;
@@ -305,6 +317,7 @@ export class MeetingService {
         .prepare(`${ACTION_SELECT} WHERE a.meeting_id = ? ORDER BY a.due_date IS NULL, a.due_date, a.id`)
         .all(id) as unknown as ActionRow[]
     ).map((a) => toAction(a, today));
+    this.addSentTasks(actions);
     return {
       id: r.id,
       title: r.title,
@@ -593,13 +606,29 @@ export class MeetingService {
          ORDER BY a.status = 'done', a.due_date IS NULL, a.due_date, a.id LIMIT 500`,
       )
       .all(...params) as unknown as ActionRow[];
-    return rows.map((r) => toAction(r, today));
+    return this.addSentTasks(rows.map((r) => toAction(r, today)));
   }
 
   getAction(id: number): ActionItem {
     const row = this.db.prepare(`${ACTION_SELECT} WHERE a.id = ?`).get(id) as ActionRow | undefined;
     if (!row) throw new NotFoundError('Action item');
-    return toAction(row, this.today());
+    return this.addSentTasks([toAction(row, this.today())])[0]!;
+  }
+
+  /** Fills in where the action items were sent as tasks. */
+  private addSentTasks(actions: ActionItem[]): ActionItem[] {
+    if (actions.length === 0) return actions;
+    const byId = new Map(actions.map((a) => [a.id, a]));
+    const rows = this.db
+      .prepare(
+        `SELECT t.action_item_id AS actionId, t.app, t.app_name AS appName, t.task_url AS url, t.sent_at AS sentAt, u.name AS sentBy
+           FROM action_item_tasks t LEFT JOIN users u ON u.id = t.sent_by
+          WHERE t.action_item_id IN (SELECT value FROM json_each(?))
+          ORDER BY t.sent_at, t.app`,
+      )
+      .all(JSON.stringify([...byId.keys()])) as unknown as (SentTask & { actionId: number })[];
+    for (const { actionId, ...task } of rows) byId.get(actionId)?.sentTasks.push({ ...task, sentBy: task.sentBy ?? null });
+    return actions;
   }
 
   createAction(meetingId: number, input: z.output<typeof actionBody>): ActionItem {
@@ -712,7 +741,7 @@ export class MeetingService {
   }
 
   /**
-   * Counts for the JSP Business Suite summary. They match the meeting and action item lists the summary links to:
+   * Counts for the JSP-IT Business Suite summary. They match the meeting and action item lists the summary links to:
    * planned meetings in the next `days` days, and open action items (not done) that are the user's, the user's and
    * overdue, and overdue.
    */
@@ -733,7 +762,7 @@ export class MeetingService {
   }
 
   /**
-   * Agenda data of the JSP Business Suite feed and agenda, at most `limit` of each:
+   * Agenda data of the JSP-IT Business Suite feed and agenda, at most `limit` of each:
    *
    * - meetings dated `fromDate` to `toDate` that the user takes part in (a participant linked to the user or with the
    *   user's email address), neither archived nor cancelled;

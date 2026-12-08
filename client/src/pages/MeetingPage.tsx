@@ -1,6 +1,6 @@
 import { useEffect, useId, useMemo, useRef, useState, type FormEvent, type KeyboardEvent, type ReactNode } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
-import { Archive, ArchiveRestore, ArrowDown, ArrowUp, Copy, FileDown, MapPin, Plus, Trash2, Clock, CalendarDays } from 'lucide-react';
+import { Archive, ArchiveRestore, ArrowDown, ArrowUp, Copy, FileDown, MapPin, Plus, Send, Trash2, Clock, CalendarDays } from 'lucide-react';
 import { api, fieldErrors } from '../api/client.ts';
 import type { ActionItem, ActionStatus, AgendaItem, Attendance, Decision, DirectoryUser, Locale, MeetingDetail, Participant } from '../api/types.ts';
 import { useAuth } from '../auth.tsx';
@@ -20,6 +20,7 @@ import {
   useFlash,
   useLoader,
 } from '../components/ui.tsx';
+import { SendTaskDialog, SentTasks } from '../components/SuiteTasks.tsx';
 
 type TabKey = 'details' | 'agenda' | 'participants' | 'decisions' | 'actions';
 const TABS: { key: TabKey; label: MessageKey }[] = [
@@ -594,8 +595,18 @@ function ActionForm({
 
 function ActionsTab({ meeting, onChanged, readOnly, directory }: { meeting: MeetingDetail; onChanged: () => Promise<void>; readOnly: boolean; directory: DirectoryUser[] }) {
   const { t, formatDate } = useI18n();
+  const { status: auth } = useAuth();
   const [editing, setEditing] = useState<number | null>(null);
   const [error, setError] = useState<unknown>(null);
+  // "Send as a task" to other JSP-IT Business Suite apps, for people who may edit action items.
+  const canSend = !readOnly && !!auth?.suiteTasks;
+  const [sending, setSending] = useState<ActionItem | null>(null);
+  const [sentNotice, setSentNotice] = useState('');
+  const trigger = useRef<HTMLElement | null>(null);
+  const closeDialog = () => {
+    setSending(null);
+    trigger.current?.focus();
+  };
 
   const toPayload = (d: ActionDraft) => ({ ...d, dueDate: d.dueDate || null });
   const handle = async (fn: () => Promise<unknown>): Promise<Record<string, string> | null> => {
@@ -615,6 +626,7 @@ function ActionsTab({ meeting, onChanged, readOnly, directory }: { meeting: Meet
   return (
     <div>
       <ErrorNotice error={error} />
+      {sentNotice && <Notice kind="success">{sentNotice}</Notice>}
       {meeting.actions.length === 0 && <EmptyState>{t('meeting.actionsEmpty')}</EmptyState>}
       <ul className="action-cards">
         {meeting.actions.map((a) => (
@@ -659,11 +671,26 @@ function ActionsTab({ meeting, onChanged, readOnly, directory }: { meeting: Meet
                     <span>{a.dueDate ? t('actions.due', { date: formatDate(a.dueDate) }) : t('actions.noDue')}</span>
                     {a.completedAt && <span>{t('actions.completedOn', { date: formatDate(a.completedAt) })}</span>}
                   </div>
+                  <SentTasks tasks={a.sentTasks} />
                 </div>
                 <div className="action-card__side">
                   <ActionStateBadge state={a.state} />
                   {!readOnly && (
                     <div className="row-tools">
+                      {canSend && (
+                        <button
+                          type="button"
+                          className="button button--small"
+                          aria-label={t('suiteTask.sendLabel', { title: a.title })}
+                          onClick={(e) => {
+                            trigger.current = e.currentTarget;
+                            setSentNotice('');
+                            setSending(a);
+                          }}
+                        >
+                          <Send size={14} aria-hidden="true" /> {t('suiteTask.send')}
+                        </button>
+                      )}
                       <button type="button" className="button button--small" onClick={() => setEditing(a.id)}>
                         {t('common.edit')}
                       </button>
@@ -695,6 +722,17 @@ function ActionsTab({ meeting, onChanged, readOnly, directory }: { meeting: Meet
             onSubmit={(d) => handle(() => api.post(`/api/meetings/${meeting.id}/actions`, toPayload(d)))}
           />
         </Card>
+      )}
+      {sending && (
+        <SendTaskDialog
+          action={sending}
+          onClose={closeDialog}
+          onSent={(r) => {
+            closeDialog();
+            setSentNotice(t('suiteTask.sent', { app: r.appName ?? '' }));
+            void onChanged();
+          }}
+        />
       )}
     </div>
   );

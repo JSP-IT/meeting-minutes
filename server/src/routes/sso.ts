@@ -1,4 +1,4 @@
-// Single sign-on and the JSP Business Suite summary, feed, agenda and demo data endpoints (integration contract version 1).
+// Single sign-on and the JSP-IT Business Suite summary, feed, agenda and demo data endpoints (integration contract version 1).
 import { timingSafeEqual } from 'node:crypto';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import type { AppContext } from '../http.ts';
@@ -86,9 +86,9 @@ export async function registerSsoRoutes(app: FastifyInstance, ctx: AppContext): 
       req.log.info({ error: params.get('error') }, 'single sign-on refused by the provider');
       return errorPage(req, reply, 400, 'failed', cookies);
     }
-    let result: { identity: Identity; idToken: string };
+    let result: Awaited<ReturnType<typeof oidc.finish>>;
     try {
-      result = await oidc.finish(query, pending);
+      result = await oidc.finish(query, pending, ctx.now().getTime());
     } catch (err) {
       if (err instanceof OidcUnavailableError) return errorPage(req, reply, 503, 'unavailable', cookies);
       req.log.warn({ err }, 'single sign-on failed');
@@ -101,7 +101,9 @@ export async function registerSsoRoutes(app: FastifyInstance, ctx: AppContext): 
       req.log.info({ reason: link.reason }, 'single sign-on refused');
       return errorPage(req, reply, 403, link.reason, cookies);
     }
-    const token = createSession(ctx.db, link.userId, policy, ctx.now(), result.idToken);
+    // The person's own tokens are kept (encrypted, server-side) only when the app calls other JSP-IT Business Suite apps.
+    const keep = ctx.suiteCalls !== null && result.tokens.accessToken !== '';
+    const token = createSession(ctx.db, link.userId, policy, ctx.now(), result.idToken, keep ? result.tokens : null);
     // Setting the SameSite=Strict session cookie works here; the browser sends it from the next same-site request on,
     // which is the web client's first API call after this redirect.
     cookies.push(sessionCookie(token, ctx.config, maxAge));
@@ -109,7 +111,7 @@ export async function registerSsoRoutes(app: FastifyInstance, ctx: AppContext): 
   });
 
   /**
-   * The person behind a JSP Business Suite request, from the provider's bearer access token: linked like at sign-in,
+   * The person behind a JSP-IT Business Suite request, from the provider's bearer access token: linked like at sign-in,
    * with the role from the token. Answers 401, 403 or 503 itself and then returns null.
    */
   const suitePerson = async (req: FastifyRequest, reply: FastifyReply): Promise<{ user: SessionUser; lang: Lang } | null> => {
@@ -142,14 +144,14 @@ export async function registerSsoRoutes(app: FastifyInstance, ctx: AppContext): 
     return { user, lang };
   };
 
-  /** Numbers for the JSP Business Suite dashboard, for a bearer access token of the provider. */
+  /** Numbers for the JSP-IT Business Suite dashboard, for a bearer access token of the provider. */
   app.get('/api/suite/summary', async (req, reply) => {
     const person = await suitePerson(req, reply);
     if (!person) return reply;
     return { contract: 1, app: APP_ID, items: suiteSummaryItems(ctx, person.user, person.lang, ctx.config.publicUrl ?? '') };
   });
 
-  /** The person's day for the JSP Business Suite dashboard's feed: `?date=YYYY-MM-DD&tz=<IANA zone>`, both optional. */
+  /** The person's day for the JSP-IT Business Suite dashboard's feed: `?date=YYYY-MM-DD&tz=<IANA zone>`, both optional. */
   app.get('/api/suite/feed', async (req, reply) => {
     const person = await suitePerson(req, reply);
     if (!person) return reply;
@@ -165,7 +167,7 @@ export async function registerSsoRoutes(app: FastifyInstance, ctx: AppContext): 
   });
 
   /**
-   * The person's agenda for the JSP Business Suite: the feed's agenda items on every day from `from` to `to` (inclusive,
+   * The person's agenda for the JSP-IT Business Suite: the feed's agenda items on every day from `from` to `to` (inclusive,
    * at most 92 days) in the zone `tz` (default: the app's own).
    */
   app.get('/api/suite/agenda', async (req, reply) => {
@@ -182,7 +184,7 @@ export async function registerSsoRoutes(app: FastifyInstance, ctx: AppContext): 
     };
   });
 
-  /** Demo data for the JSP Business Suite: whether it is there (any role), add it again or remove it (administrators). */
+  /** Demo data for the JSP-IT Business Suite: whether it is there (any role), add it again or remove it (administrators). */
   const demoAnswer = () => ({ contract: 1, app: APP_ID, demo: demoState(ctx.db) });
   const suiteAdmin = async (req: FastifyRequest, reply: FastifyReply) => {
     const person = await suitePerson(req, reply);

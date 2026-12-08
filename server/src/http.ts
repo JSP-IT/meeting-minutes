@@ -6,6 +6,8 @@ import type { AttemptLimiter } from './auth/rate-limit.ts';
 import type { OidcClient, PendingLogins } from './auth/oidc.ts';
 import { SESSION_COOKIE, type SessionUser } from './auth/sessions.ts';
 import type { MeetingService, TemplateService } from './services/meetings.ts';
+import type { SuiteCalls } from './services/suite-calls.ts';
+import type { SuiteTasks } from './services/suite-tasks.ts';
 
 declare module 'fastify' {
   interface FastifyRequest {
@@ -27,6 +29,10 @@ export interface AppContext {
   /** Single sign-on client, or null when OIDC_ISSUER is not set. */
   oidc: OidcClient | null;
   pendingLogins: PendingLogins;
+  /** Calls to other JSP-IT Business Suite apps with the person's tokens; null when no such feature is configured. */
+  suiteCalls: SuiteCalls | null;
+  /** Action items as tasks in other apps (SUITE_TASK_URLS); null when not configured or without single sign-on. */
+  suiteTasks: SuiteTasks | null;
 }
 
 /** Header every state-changing API request must carry. Browsers cannot send it cross-site without CORS. */

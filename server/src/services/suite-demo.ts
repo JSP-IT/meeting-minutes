@@ -1,4 +1,4 @@
-// Demo data for JSP Business Suite (/api/suite/demo): an example company's meetings, minutes and action items that an
+// Demo data for JSP-IT Business Suite (/api/suite/demo): an example company's meetings, minutes and action items that an
 // administrator adds from the suite and removes again without touching real data. Every row the demo adds is marked
 // with demo = 1 (migration 003); removing the demo deletes exactly those rows.
 import { NO_PASSWORD } from '../auth/password.ts';

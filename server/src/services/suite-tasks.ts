@@ -1,0 +1,216 @@
+// Action items as tasks in other JSP-IT Business Suite apps (SUITE_TASK_URLS), such as Business Checklists and
+// Employee Onboarding: their targets (GET /api/suite/tasks/targets) and sending a task (POST /api/suite/tasks).
+// Answers from the other apps are untrusted: their shape is checked, text is only ever shown escaped, and only
+// http(s) URLs are linked.
+import type { Db } from '../db/database.ts';
+import { formatDate, type Lang } from '../export/labels.ts';
+import type { ActionItem, MeetingService } from './meetings.ts';
+import { isHttpUrl, nameForUrl, type CallState, type SuiteCalls } from './suite-calls.ts';
+import { APP_ID } from './suite-summary.ts';
+
+/** Ids of apps and of targets, as the contract defines them. */
+const APP_ID_PATTERN = /^[a-z0-9-]{1,40}$/;
+const TARGET_ID_PATTERN = /^[A-Za-z0-9_.:-]{1,80}$/;
+const MAX_TARGETS = 100;
+const TITLE_MAX = 160;
+const DETAIL_MAX = 2000;
+const SOURCE_TITLE_MAX = 200;
+
+export interface TaskTarget {
+  id: string;
+  title: string;
+  detail: string;
+}
+
+/** One configured app in the "Send as a task" dialog. `app` is null when the app did not tell its id. */
+export interface TaskSource {
+  app: string | null;
+  name: string;
+  state: Exclude<CallState, 'sign_in'>;
+  targets: TaskTarget[];
+}
+
+export interface TargetsAnswer {
+  /** The person must sign in again before any app can be asked. */
+  signIn: boolean;
+  sources: TaskSource[];
+}
+
+/** What sending an action item as a task gave. `not_found`: the target is gone in that app. */
+export type SendState = CallState | 'not_found' | 'unknown_app';
+
+const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
+/** Plain text of at most `max` characters without control characters other than tab and newline, else null. */
+const plainText = (v: unknown, max: number): string | null =>
+  typeof v === 'string' && v.length <= max && !/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/.test(v) ? v.trim() : null;
+
+/** Shortens text to `max` characters (code points), ending with an ellipsis when it was longer. */
+export function shorten(text: string, max: number): string {
+  const chars = Array.from(text);
+  return chars.length <= max ? text : `${chars.slice(0, max - 1).join('').trimEnd()}…`;
+}
+
+/** Reads a targets answer; null when its shape is wrong. Targets of a wrong shape are left out. */
+export function parseTargets(body: unknown): { app: string; name: string; targets: TaskTarget[] } | null {
+  if (!isRecord(body) || body.contract !== 1 || typeof body.app !== 'string' || !APP_ID_PATTERN.test(body.app)) return null;
+  if (!Array.isArray(body.targets)) return null;
+  const name = plainText(body.name, 100) || nameForUrl(`http://${body.app}`);
+  const targets: TaskTarget[] = [];
+  const seen = new Set<string>();
+  for (const t of body.targets.slice(0, MAX_TARGETS)) {
+    if (!isRecord(t) || typeof t.id !== 'string' || !TARGET_ID_PATTERN.test(t.id) || seen.has(t.id)) continue;
+    const title = plainText(t.title, 300);
+    const detail = t.detail === undefined || t.detail === null ? '' : plainText(t.detail, 500);
+    if (!title || detail === null) continue;
+    seen.add(t.id);
+    targets.push({ id: t.id, title, detail });
+  }
+  return { app: body.app, name, targets };
+}
+
+/** The created task in a task answer; null when its shape is wrong. A URL that is not http(s) is dropped. */
+export function parseTask(body: unknown, app: string): { id: string; url: string } | null {
+  if (!isRecord(body) || body.contract !== 1 || body.app !== app || !isRecord(body.task)) return null;
+  const id = body.task.id;
+  if ((typeof id !== 'string' && typeof id !== 'number') || String(id).length === 0 || String(id).length > 200) return null;
+  return { id: String(id), url: isHttpUrl(body.task.url) ? body.task.url : '' };
+}
+
+/** The request body of POST /api/suite/tasks for an action item. */
+export function taskRequest(action: ActionItem, assignee: string | null, lang: Lang, publicUrl: string, target: string) {
+  const title = action.title.trim();
+  const short = shorten(title, TITLE_MAX);
+  const detail = [short === title ? '' : title, action.description.trim()].filter(Boolean).join('\n\n');
+  return {
+    target,
+    title: short,
+    detail: shorten(detail, DETAIL_MAX),
+    due: action.dueDate,
+    assignee,
+    source: {
+      app: APP_ID,
+      title: shorten(`${action.meetingTitle} ${formatDate(action.meetingDate, lang)}`, SOURCE_TITLE_MAX),
+      url: `${publicUrl}/meetings/${action.meetingId}`,
+    },
+  };
+}
+
+export class SuiteTasks {
+  private readonly db: Db;
+  private readonly meetings: MeetingService;
+  private readonly calls: SuiteCalls;
+  private readonly urls: string[];
+  private readonly publicUrl: string;
+  private readonly now: () => Date;
+  /** Which configured URL answered as which app, and the app's name, learned from the targets answers. */
+  private readonly appUrls = new Map<string, string>();
+  private readonly names = new Map<string, string>();
+
+  constructor(deps: { db: Db; meetings: MeetingService; calls: SuiteCalls; urls: string[]; publicUrl: string; now: () => Date }) {
+    this.db = deps.db;
+    this.now = deps.now;
+    this.meetings = deps.meetings;
+    this.calls = deps.calls;
+    this.urls = deps.urls;
+    this.publicUrl = deps.publicUrl;
+  }
+
+  /** Asks every configured app, in parallel, where the person can send a task. One app failing hides nothing else. */
+  async targets(accessToken: string, lang: Lang, log?: Parameters<SuiteCalls['call']>[2]): Promise<TargetsAnswer> {
+    const answers = await Promise.all(
+      this.urls.map(async (base): Promise<TaskSource & { signIn?: true }> => {
+        const res = await this.calls.call(`${base}/api/suite/tasks/targets`, { method: 'GET', accessToken, lang }, log);
+        const fallback = { app: null, name: nameForUrl(base), targets: [] };
+        if (res.state === 'sign_in') return { ...fallback, state: 'unavailable', signIn: true };
+        if (res.state !== 'ok') return { ...fallback, state: res.state };
+        const parsed = parseTargets(res.body);
+        if (!parsed) {
+          log?.warn({ url: base }, 'JSP-IT Business Suite app sent targets of the wrong shape');
+          return { ...fallback, state: 'unavailable' };
+        }
+        // The first URL that answers as an app is that app; another URL that claims to be it is left out.
+        const known = this.appUrls.get(parsed.app);
+        if (known && known !== base) {
+          log?.warn({ url: base, app: parsed.app }, 'two SUITE_TASK_URLS answer as the same app');
+          return { ...fallback, state: 'unsupported' };
+        }
+        this.appUrls.set(parsed.app, base);
+        this.names.set(parsed.app, parsed.name);
+        return { ...parsed, state: 'ok' };
+      }),
+    );
+    return {
+      signIn: answers.some((a) => a.signIn),
+      sources: answers.filter((a) => !a.signIn).map(({ app, name, state, targets }) => ({ app, name, state, targets })),
+    };
+  }
+
+  /** The email of the action item's responsible person: the linked user's, or a participant's with the same name. */
+  assigneeEmail(action: ActionItem): string | null {
+    if (action.assigneeUserId !== null) {
+      const u = this.db.prepare('SELECT email FROM users WHERE id = ?').get(action.assigneeUserId) as { email: string } | undefined;
+      return u?.email || null;
+    }
+    const name = action.assigneeName.trim();
+    if (!name) return null;
+    const p = this.db
+      .prepare(
+        `SELECT email FROM participants WHERE meeting_id = ? AND email <> '' AND name = ? COLLATE NOCASE ORDER BY position, id LIMIT 1`,
+      )
+      .get(action.meetingId, name) as { email: string } | undefined;
+    return p?.email || null;
+  }
+
+  /**
+   * Sends the action item `actionId` as a task to the app `app`, target `target`, and records it on the action item.
+   * The idempotency key makes sending again to the same app return the task created the first time.
+   */
+  async send(
+    actionId: number,
+    app: string,
+    target: string,
+    user: { id: number },
+    accessToken: string,
+    lang: Lang,
+    log?: Parameters<SuiteCalls['call']>[2],
+  ): Promise<{ state: SendState; action?: ActionItem; appName?: string }> {
+    const action = this.meetings.getAction(actionId);
+    if (!this.appUrls.has(app)) await this.targets(accessToken, lang, log);
+    const base = this.appUrls.get(app);
+    if (!base) return { state: 'unknown_app' };
+    const res = await this.calls.call(
+      `${base}/api/suite/tasks`,
+      {
+        method: 'POST',
+        accessToken,
+        lang,
+        body: taskRequest(action, this.assigneeEmail(action), lang, this.publicUrl, target),
+        headers: { 'Idempotency-Key': `${APP_ID}:action:${action.id}:${app}` },
+      },
+      log,
+    );
+    // For a task, 404 means that the target is gone (the targets answer showed that the endpoint is there).
+    if (res.status === 404) return { state: 'not_found' };
+    if (res.state !== 'ok') return { state: res.state };
+    const task = parseTask(res.body, app);
+    if (!task) {
+      log?.warn({ url: base }, 'JSP-IT Business Suite app sent a task answer of the wrong shape');
+      return { state: 'unavailable' };
+    }
+    const appName = this.names.get(app) ?? nameForUrl(`http://${app}`);
+    // The same task again (a repeated key) keeps the time and person of the first sending; a new task there (the old
+    // one was deleted) replaces the record. getAction answers 404 if the action item was deleted meanwhile.
+    this.meetings.getAction(action.id);
+    this.db
+      .prepare(
+        `INSERT INTO action_item_tasks (action_item_id, app, app_name, task_id, task_url, sent_at, sent_by)
+         VALUES (?, ?, ?, ?, ?, ?, ?)
+         ON CONFLICT (action_item_id, app) DO UPDATE SET app_name = excluded.app_name, task_id = excluded.task_id,
+           task_url = excluded.task_url,
+           sent_at = CASE WHEN task_id = excluded.task_id THEN sent_at ELSE excluded.sent_at END,
+           sent_by = CASE WHEN task_id = excluded.task_id THEN sent_by ELSE excluded.sent_by END`,
+      )
+      .run(action.id, app, appName, task.id, task.url, this.now().toISOString(), user.id);
+    return { state: 'ok', action: this.meetings.getAction(action.id), appName };
+  }
+}

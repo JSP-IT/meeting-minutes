@@ -23,8 +23,13 @@ export interface Config {
   oidc: OidcConfig | null;
   /** Password sign-in, first-run setup and password management. Always true without single sign-on. */
   localLogin: boolean;
-  /** Address of the JSP Business Suite dashboard, linked from the app; null hides the link. */
+  /** Address of the JSP-IT Business Suite dashboard, linked from the app; null hides the link. */
   suiteUrl: string | null;
+  /**
+   * Internal base URLs (without a trailing slash) of the JSP-IT Business Suite apps that take action items as tasks
+   * (`SUITE_TASK_URLS`). Empty when not set or when single sign-on is off: the feature is then hidden.
+   */
+  suiteTaskUrls: string[];
 }
 
 export interface OidcConfig {
@@ -86,14 +91,26 @@ function secret(env: NodeJS.ProcessEnv, name: string, errors: string[]): string 
   }
 }
 
-/** Single sign-on settings of the JSP Business Suite integration contract (version 1). */
-function loadSso(env: NodeJS.ProcessEnv): Pick<Config, 'publicUrl' | 'oidc' | 'localLogin' | 'suiteUrl'> {
+/** A comma-separated list of base URLs, each checked like baseUrl; duplicates are dropped. */
+function baseUrls(name: string, value: string | undefined, errors: string[]): string[] {
+  const urls: string[] = [];
+  for (const part of (value ?? '').split(',')) {
+    if (!part.trim()) continue;
+    const url = baseUrl(name, part, errors);
+    if (url && !urls.includes(url)) urls.push(url);
+  }
+  return urls;
+}
+
+/** Single sign-on settings of the JSP-IT Business Suite integration contract (version 1). */
+function loadSso(env: NodeJS.ProcessEnv): Pick<Config, 'publicUrl' | 'oidc' | 'localLogin' | 'suiteUrl' | 'suiteTaskUrls'> {
   const errors: string[] = [];
   const publicUrl = baseUrl('PUBLIC_URL', env.PUBLIC_URL, errors);
   const suiteUrl = baseUrl('SUITE_URL', env.SUITE_URL, errors);
   const issuer = baseUrl('OIDC_ISSUER', env.OIDC_ISSUER, errors);
   const clientSecret = secret(env, 'OIDC_CLIENT_SECRET', errors);
   const localLogin = bool(env.AUTH_LOCAL_LOGIN, true);
+  const suiteTaskUrls = baseUrls('SUITE_TASK_URLS', env.SUITE_TASK_URLS, errors);
   let oidc: OidcConfig | null = null;
   if (issuer) {
     if (!publicUrl) errors.push('PUBLIC_URL is required with OIDC_ISSUER: the sign-in redirect address is built from it');
@@ -110,7 +127,8 @@ function loadSso(env: NodeJS.ProcessEnv): Pick<Config, 'publicUrl' | 'oidc' | 'l
     errors.push('AUTH_LOCAL_LOGIN=false needs single sign-on: set OIDC_ISSUER');
   }
   if (errors.length) throw new Error(`Invalid configuration: ${errors.join('; ')}`);
-  return { publicUrl, oidc, localLogin: localLogin || !oidc, suiteUrl };
+  // Calls to other apps use the person's own access token, so they need single sign-on.
+  return { publicUrl, oidc, localLogin: localLogin || !oidc, suiteUrl, suiteTaskUrls: oidc ? suiteTaskUrls : [] };
 }
 
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {

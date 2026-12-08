@@ -12,8 +12,8 @@ We aim to acknowledge reports within 5 business days and will agree on a fix and
 
 | Version | Supported |
 | --- | --- |
-| 0.2.x | Yes |
-| 0.1.x | No |
+| 0.5.x | Yes |
+| < 0.5 | No |
 
 ## Scope
 
@@ -26,13 +26,19 @@ service through a single request.
 
 - **Authentication:** every API endpoint except health, sign-in and first-run setup requires a session.
   Passwords are hashed with scrypt and a per-password salt. Failed sign-ins are rate-limited per IP and per
-  account. The JSP Business Suite summary, feed, agenda and demo data endpoints accept only a bearer access token
+  account. The JSP-IT Business Suite summary, feed, agenda and demo data endpoints accept only a bearer access token
   of the configured provider (and so need no CSRF header); adding and removing demo data needs the `admin` role.
   Demo users cannot sign in.
 - **Single sign-on (optional):** the authorization code flow with PKCE, `state` and `nonce`. The pending state is
   kept on the server and bound to the browser with a short-lived (10 minutes) `HttpOnly`, `SameSite=Lax` cookie;
   each state works once. ID tokens and access tokens are checked for their signature against the provider's key
   set, issuer, audience and expiry. Users created by single sign-on have no usable password.
+- **Calls to other suite apps (optional, `SUITE_TASK_URLS`):** the server calls other JSP-IT Business Suite apps
+  with the signed-in person's own access token, so the person's own role applies there. The access token, refresh
+  token and expiry are kept with the session, encrypted with AES-256-GCM under a key derived from the session
+  cookie's random token (the database holds only that token's hash), never sent to the browser or logged, and
+  deleted with the session. Refreshes run once per session at a time. Answers from the other apps are checked for
+  their shape, shown as plain text, and only `http`/`https` links are followed; redirects are not followed.
 - **Sessions:** 256-bit random tokens in an `HttpOnly`, `SameSite=Strict` cookie (`Secure` when
   `COOKIE_SECURE=true`, the default in production). The database stores only a SHA-256 hash of the token.
   Sessions expire after inactivity (`SESSION_IDLE_MINUTES`) and a maximum age (`SESSION_MAX_HOURS`), and are
