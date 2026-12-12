@@ -8,6 +8,7 @@ import { SESSION_COOKIE, type SessionUser } from './auth/sessions.ts';
 import type { MeetingService, TemplateService } from './services/meetings.ts';
 import type { SuiteCalls } from './services/suite-calls.ts';
 import type { SuiteTasks } from './services/suite-tasks.ts';
+import type { SuiteBookings } from './services/suite-bookings.ts';
 
 declare module 'fastify' {
   interface FastifyRequest {
@@ -33,6 +34,8 @@ export interface AppContext {
   suiteCalls: SuiteCalls | null;
   /** Action items as tasks in other apps (SUITE_TASK_URLS); null when not configured or without single sign-on. */
   suiteTasks: SuiteTasks | null;
+  /** Meeting rooms from Office Booking (SUITE_BOOKING_URL); null when not configured or without single sign-on. */
+  suiteBookings: SuiteBookings | null;
 }
 
 /** Header every state-changing API request must carry. Browsers cannot send it cross-site without CORS. */

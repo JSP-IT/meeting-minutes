@@ -86,6 +86,28 @@ export interface SentTask {
   /** Name of the user who sent it, or null if the user has been deleted. */
   sentBy: string | null;
 }
+/**
+ * The meeting room booked from Office Booking (JSP-IT Business Suite). `sync` is `update` or `cancel` when a change of
+ * the meeting has not reached Office Booking yet, with the reason in `syncError` (`sign_in`, `forbidden`, `not_owner`,
+ * `not_bookable`, `unavailable`, ...) and Office Booking's own words in `syncMessage`.
+ */
+export interface RoomBooking {
+  resourceName: string;
+  location: string;
+  /** RFC 3339 times as Office Booking answered. */
+  start: string;
+  end: string;
+  /** The booking in Office Booking, or '' when it gave no http(s) link. */
+  url: string;
+  status: 'active' | 'cancelled';
+  sync: 'ok' | 'update' | 'cancel';
+  syncError: string;
+  syncMessage: string;
+  bookedAt: string;
+  /** Name of the user who booked it, or null if the user has been deleted. */
+  bookedBy: string | null;
+  bookedByUserId: number | null;
+}
 export interface MeetingDetail extends Omit<MeetingSummary, 'openActions' | 'decisionCount'> {
   description: string;
   notes: string;
@@ -96,6 +118,8 @@ export interface MeetingDetail extends Omit<MeetingSummary, 'openActions' | 'dec
   participants: Participant[];
   decisions: Decision[];
   actions: ActionItem[];
+  /** The meeting room booked for the meeting, or null; a cancelled booking that is in step is null too. */
+  roomBooking: RoomBooking | null;
 }
 
 interface MeetingRow {
@@ -337,6 +361,46 @@ export class MeetingService {
       participants,
       decisions,
       actions,
+      roomBooking: this.roomBooking(id),
+    };
+  }
+
+  /** The meeting's room booking for the meeting page; null when there is none or it is cancelled and in step. */
+  roomBooking(meetingId: number): RoomBooking | null {
+    const b = this.db
+      .prepare(
+        `SELECT b.*, u.name AS booked_by_name FROM meeting_bookings b LEFT JOIN users u ON u.id = b.booked_by WHERE b.meeting_id = ?`,
+      )
+      .get(meetingId) as
+      | {
+          resource_name: string;
+          resource_location: string;
+          start_at: string;
+          end_at: string;
+          booking_url: string;
+          status: RoomBooking['status'];
+          sync: RoomBooking['sync'];
+          sync_error: string;
+          sync_message: string;
+          booked_at: string;
+          booked_by: number | null;
+          booked_by_name: string | null;
+        }
+      | undefined;
+    if (!b || (b.status === 'cancelled' && b.sync === 'ok')) return null;
+    return {
+      resourceName: b.resource_name,
+      location: b.resource_location,
+      start: b.start_at,
+      end: b.end_at,
+      url: b.booking_url,
+      status: b.status,
+      sync: b.sync,
+      syncError: b.sync_error,
+      syncMessage: b.sync_message,
+      bookedAt: b.booked_at,
+      bookedBy: b.booked_by_name ?? null,
+      bookedByUserId: b.booked_by,
     };
   }
 

@@ -50,6 +50,11 @@ export const suiteTaskBody = z.object({
   target: z.string().regex(/^[A-Za-z0-9_.:-]{1,80}$/, 'Invalid target'),
 });
 
+/** A room to book for a meeting, by its id in Office Booking. */
+export const roomBookingBody = z.object({
+  resource: z.string().regex(/^[A-Za-z0-9_.:-]{1,80}$/, 'Invalid room'),
+});
+
 export const id = z.coerce.number().int().positive().max(Number.MAX_SAFE_INTEGER);
 export const idParams = z.object({ id });
 

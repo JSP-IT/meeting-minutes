@@ -20,6 +20,7 @@ import {
   templateBody,
 } from '../validation.ts';
 import { getSettings } from './admin.ts';
+import { suiteAccessToken } from './suite-bookings.ts';
 
 const duplicateBody = z.object({ meetingDate: isoDate.optional() }).default({});
 
@@ -57,13 +58,26 @@ export async function registerMeetingRoutes(app: FastifyInstance, ctx: AppContex
   });
 
   app.put('/api/meetings/:id', async (req) => {
-    requireRole(req, 'editor');
-    return meetings.update(parse(idParams, req.params).id, parse(meetingBody, req.body));
+    const user = requireRole(req, 'editor');
+    const { id } = parse(idParams, req.params);
+    const body = parse(meetingBody, req.body);
+    if (!ctx.suiteBookings || !meetings.roomBooking(id)) return meetings.update(id, body);
+    // The meeting's room booking in Office Booking follows a new date, time or title, or a cancellation. The meeting
+    // keeps its change even when Office Booking is not reached; the booking then shows that it is not in step.
+    const before = meetings.get(id);
+    meetings.update(id, body);
+    await ctx.suiteBookings.follow(before, user, await suiteAccessToken(ctx, req), user.locale, req.log);
+    return meetings.get(id);
   });
 
   app.delete('/api/meetings/:id', async (req, reply) => {
-    requireRole(req, 'admin');
-    meetings.delete(parse(idParams, req.params).id);
+    const user = requireRole(req, 'admin');
+    const { id } = parse(idParams, req.params);
+    // The room booking is cancelled first; one that cannot be cancelled is named in the answer, so that the person
+    // can cancel it in Office Booking. The meeting is deleted either way.
+    const kept = ctx.suiteBookings && meetings.roomBooking(id) ? await ctx.suiteBookings.beforeDelete(id, user, await suiteAccessToken(ctx, req), user.locale, req.log) : null;
+    meetings.delete(id);
+    if (kept) return reply.status(200).send({ roomBookingKept: kept });
     return reply.status(204).send();
   });
 

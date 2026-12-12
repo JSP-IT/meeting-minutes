@@ -20,6 +20,17 @@ export interface CallResult {
   status: number;
   /** The parsed JSON body of a 2xx answer. */
   body?: unknown;
+  /**
+   * The error of a 4xx answer in the JSP-IT interoperability format (`error`, `message`, and for a booking that is
+   * refused `reason`), when it had one. Its texts are untrusted and only shown as plain text.
+   */
+  error?: CallError;
+}
+
+export interface CallError {
+  code: string;
+  message: string;
+  reason: string;
 }
 
 /** Refresh the access token when it expires within this many milliseconds. */
@@ -122,7 +133,7 @@ export class SuiteCalls {
    */
   async call(
     url: string,
-    opts: { method: 'GET' | 'POST'; accessToken: string; lang: Lang; body?: unknown; headers?: Record<string, string> },
+    opts: { method: 'GET' | 'POST' | 'PUT' | 'DELETE'; accessToken: string; lang: Lang; body?: unknown; headers?: Record<string, string> },
     log?: Logger,
   ): Promise<CallResult> {
     const headers: Record<string, string> = {
@@ -148,9 +159,10 @@ export class SuiteCalls {
     const status = res.status;
     if (status === 401) return drain(res, { state: 'sign_in', status });
     if (status === 403) return drain(res, { state: 'forbidden', status });
-    if (status === 404 || status === 405) return drain(res, { state: 'unsupported', status });
+    if (status === 404 || status === 405) return { state: 'unsupported', status, ...(await errorOf(res)) };
     if (status < 200 || status > 299) {
       log?.warn({ url, status }, 'JSP-IT Business Suite app answered with an error');
+      if (status >= 400 && status < 500) return { state: 'unavailable', status, ...(await errorOf(res)) };
       return drain(res, { state: 'unavailable', status });
     }
     try {
@@ -163,6 +175,31 @@ export class SuiteCalls {
       log?.warn({ url, status }, 'JSP-IT Business Suite app sent an answer that is not JSON');
       return { state: 'unavailable', status };
     }
+  }
+}
+
+/** Short plain text without control characters, else ''. */
+const plain = (v: unknown, max: number): string =>
+  typeof v === 'string' && v.length <= max && !/[\u0000-\u001F\u007F]/.test(v) ? v.trim() : '';
+
+/** The interoperability error of a 4xx answer (`{ error, message, reason? }`), or nothing when it has none. */
+async function errorOf(res: Response): Promise<{ error?: CallError }> {
+  try {
+    const length = Number(res.headers.get('content-length') ?? '0');
+    if (length > 64_000 || !/json/i.test(res.headers.get('content-type') ?? '')) {
+      await res.body?.cancel().catch(() => undefined);
+      return {};
+    }
+    const text = await res.text();
+    if (text.length > 64_000) return {};
+    const body = JSON.parse(text) as unknown;
+    if (typeof body !== 'object' || body === null || Array.isArray(body)) return {};
+    const b = body as Record<string, unknown>;
+    const code = plain(b.error, 80);
+    if (!/^[a-z0-9_]{1,80}$/.test(code)) return {};
+    return { error: { code, message: plain(b.message, 500), reason: /^[a-z0-9_]{1,80}$/.test(plain(b.reason, 80)) ? plain(b.reason, 80) : '' } };
+  } catch {
+    return {};
   }
 }
 

@@ -1669,6 +1669,37 @@ fieldset:disabled textarea {
   color: var(--muted);
   overflow-wrap: anywhere;
 }
+.task-target--disabled {
+  cursor: default;
+}
+
+/* The meeting room booked from Office Booking, below the meeting's details. */
+.room-booking {
+  margin-top: 20px;
+  padding-top: 16px;
+  border-top: 1px solid var(--border);
+}
+.room-booking__title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 8px;
+  font-size: 1.05rem;
+}
+.room-booking__booked {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+}
+.room-booking__booked p {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.room-booking .notice .button {
+  margin-left: 8px;
+}
 
 /* ---- New meeting & templates ----------------------------------------------------------------- */
 

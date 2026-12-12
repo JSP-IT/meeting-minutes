@@ -31,6 +31,8 @@ export interface AuthStatus {
   signedOut?: boolean;
   /** Action items can be sent as tasks to other JSP-IT Business Suite apps. */
   suiteTasks?: boolean;
+  /** Meeting rooms can be booked from Office Booking. */
+  suiteBooking?: boolean;
 }
 
 export interface MeetingSummary {
@@ -133,6 +135,60 @@ export interface MeetingDetail {
   participants: (Participant & { id: number })[];
   decisions: (Decision & { id: number })[];
   actions: ActionItem[];
+  /** The meeting room booked from Office Booking, or null. */
+  roomBooking?: RoomBooking | null;
+}
+
+/** A meeting room booked from Office Booking. Text from Office Booking is plain text; `url` is '' without a link. */
+export interface RoomBooking {
+  resourceName: string;
+  location: string;
+  start: string;
+  end: string;
+  url: string;
+  status: 'active' | 'cancelled';
+  /** `update` or `cancel` when a change of the meeting has not reached Office Booking yet. */
+  sync: 'ok' | 'update' | 'cancel';
+  syncError: string;
+  syncMessage: string;
+  bookedAt: string;
+  bookedBy: string | null;
+  bookedByUserId: number | null;
+}
+
+export interface RoomOption {
+  id: string;
+  name: string;
+  location: string;
+  capacity: number | null;
+  available: boolean;
+  reason: string;
+  message: string;
+}
+
+export type RoomAvailability =
+  | { state: 'ok'; start: string; end: string; attendees: number | null; rooms: RoomOption[] }
+  | { state: 'no_time' | 'sign_in' | 'forbidden' | 'unsupported' | 'unavailable' | 'invalid'; message?: string };
+
+export type RoomBookingState =
+  | 'ok'
+  | 'none'
+  | 'no_time'
+  | 'invalid'
+  | 'sign_in'
+  | 'forbidden'
+  | 'unsupported'
+  | 'unavailable'
+  | 'not_bookable'
+  | 'not_found'
+  | 'already_booked'
+  | 'not_owner';
+
+export interface RoomBookingResult {
+  state: RoomBookingState;
+  reason?: string;
+  message?: string;
+  meeting?: MeetingDetail;
 }
 
 export interface Template {

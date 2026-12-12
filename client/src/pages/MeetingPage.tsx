@@ -21,6 +21,7 @@ import {
   useLoader,
 } from '../components/ui.tsx';
 import { SendTaskDialog, SentTasks } from '../components/SuiteTasks.tsx';
+import { RoomBookingSection, RoomFact } from '../components/RoomBooking.tsx';
 
 type TabKey = 'details' | 'agenda' | 'participants' | 'decisions' | 'actions';
 const TABS: { key: TabKey; label: MessageKey }[] = [
@@ -126,6 +127,7 @@ function useSave(onSaved: (m: MeetingDetail) => void) {
 
 function DetailsTab({ meeting, onSaved, onDirty, readOnly }: TabProps) {
   const { t } = useI18n();
+  const { status: auth } = useAuth();
   const source = useMemo(
     () => ({
       title: meeting.title,
@@ -190,6 +192,7 @@ function DetailsTab({ meeting, onSaved, onDirty, readOnly }: TabProps) {
         </div>
       </fieldset>
       {!readOnly && <SaveBar dirty={dirty} busy={save.busy} flash={save.flash} error={save.error} />}
+      {(auth?.suiteBooking || meeting.roomBooking) && <RoomBookingSection meeting={meeting} readOnly={readOnly || !auth?.suiteBooking} unsaved={dirty} onChanged={onSaved} />}
     </form>
   );
 }
@@ -862,7 +865,8 @@ export function MeetingPage() {
   const remove = () =>
     run(async () => {
       if (!window.confirm(t('meeting.deleteConfirm'))) return;
-      await api.delete(`/api/meetings/${meeting.id}`);
+      const res = (await api.delete(`/api/meetings/${meeting.id}`)) as unknown as { roomBookingKept?: { url: string } } | undefined;
+      if (res?.roomBookingKept) window.alert(t('room.keptAfterDelete', { url: res.roomBookingKept.url }));
       setDirty({ details: false, agenda: false, participants: false, decisions: false, actions: false });
       navigate('/meetings');
     });
@@ -894,6 +898,7 @@ export function MeetingPage() {
                 <MapPin size={16} aria-hidden="true" /> {meeting.location}
               </span>
             )}
+            <RoomFact booking={meeting.roomBooking} />
             <MeetingStatusBadge status={meeting.status} archived={archived} />
           </div>
         </div>

@@ -264,7 +264,11 @@ describe('the person’s tokens', () => {
     expect(refresh[0]!.get('client_secret')).toBe('test-secret');
     expect(bearerOf(checklists.received.at(-1)!)).toBe('Bearer access-new');
     expect(bearerOf(onboarding.received.at(-1)!)).toBe('Bearer access-new');
-    expect(sessionProviderTokens(t.db, sessionToken)).toEqual({ accessToken: 'access-new', refreshToken: 'refresh-new', expiresAt: t.clock.now.getTime() + 300_000 });
+    // The OpenID Connect library counts expires_in in whole seconds of the real clock: one may pass in between.
+    const stored = sessionProviderTokens(t.db, sessionToken)!;
+    expect(stored).toMatchObject({ accessToken: 'access-new', refreshToken: 'refresh-new' });
+    expect(t.clock.now.getTime() + 300_000 - stored.expiresAt).toBeGreaterThanOrEqual(0);
+    expect(t.clock.now.getTime() + 300_000 - stored.expiresAt).toBeLessThanOrEqual(1000);
   });
 
   it('keeps the refresh token when the provider does not send a new one', async () => {

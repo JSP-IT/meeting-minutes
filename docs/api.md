@@ -18,7 +18,7 @@ everything editors can.
 | Method | Path | Role | Description |
 |---|---|---|---|
 | GET | `/api/health` | – | `{"status":"ok"}` |
-| GET | `/api/auth/status` | – | `{ setupRequired, user, organizationName, localLogin, sso, suiteUrl, suiteTasks, canChangePassword }`. `suiteTasks` is `true` when action items can be sent as tasks to other apps (see [Action items as tasks](#action-items-as-tasks-in-other-apps)). `sso` is `{ providerName }` when single sign-on is on, otherwise `null`. With single sign-on only (`AUTH_LOCAL_LOGIN=false`) also `ssoAuto` and `signedOut`: `ssoAuto` is `true` when nobody is signed in and the sign-in page should go straight to `/auth/oidc/login`; the response then sets the 60-second cookie `mm_sso_auto`, and while it lasts `ssoAuto` is `false` (loop guard). `signedOut` is `true` after sign-out (cookie `mm_signed_out`, 10 minutes, cleared at the next signed-in status), and then `ssoAuto` is `false`. |
+| GET | `/api/auth/status` | – | `{ setupRequired, user, organizationName, localLogin, sso, suiteUrl, suiteTasks, suiteBooking, canChangePassword }`. `suiteTasks` is `true` when action items can be sent as tasks to other apps (see [Action items as tasks](#action-items-as-tasks-in-other-apps)), `suiteBooking` when meeting rooms can be booked from Office Booking (see [Meeting rooms](#meeting-rooms-from-office-booking)). `sso` is `{ providerName }` when single sign-on is on, otherwise `null`. With single sign-on only (`AUTH_LOCAL_LOGIN=false`) also `ssoAuto` and `signedOut`: `ssoAuto` is `true` when nobody is signed in and the sign-in page should go straight to `/auth/oidc/login`; the response then sets the 60-second cookie `mm_sso_auto`, and while it lasts `ssoAuto` is `false` (loop guard). `signedOut` is `true` after sign-out (cookie `mm_signed_out`, 10 minutes, cleared at the next signed-in status), and then `ssoAuto` is `false`. |
 | POST | `/api/auth/setup` | – | First administrator: `{ name, email, password, organizationName?, locale? }`. Only while no users exist. `404` with `AUTH_LOCAL_LOGIN=false`. |
 | POST | `/api/auth/login` | – | `{ email, password }`. Sets the session cookie. `401` on bad credentials, `429` when rate-limited. `404` with `AUTH_LOCAL_LOGIN=false`. |
 | POST | `/api/auth/logout` | – | Ends the session. For a single sign-on session the response has `logoutUrl`, the provider's sign-out address, where the client goes next. With single sign-on only it sets the `mm_signed_out` cookie, so the sign-in page shows a notice instead of going to the provider again. |
@@ -195,7 +195,7 @@ otherwise).
   "data": {
     "settings": { "organizationName": "Example Ltd" },
     "templates": [], "templateAgendaItems": [], "meetings": [], "participants": [], "agendaItems": [],
-    "decisions": [], "actionItems": [], "actionItemTasks": []
+    "decisions": [], "actionItems": [], "actionItemTasks": [], "meetingBookings": []
   },
   "counts": { "templates": 3, "meetings": 42, "decisions": 57, "actionItems": 88 }
 }
@@ -206,7 +206,7 @@ otherwise).
   `prefs` holds the user's language. Roles, passwords, sessions, provider tokens and single sign-on subjects are
   never exported: the role comes from single sign-on.
 - `data` has the organization name and one array per table with the records' own ids, sorted by `id`
-  (`actionItemTasks` by action item and app). Fields are the table's columns in camelCase; a user is given by `ref`
+  (`actionItemTasks` by action item and app, `meetingBookings` by meeting). Fields are the table's columns in camelCase; a user is given by `ref`
   (or `null`), and the names and email addresses kept with the minutes (`assigneeName`, a participant's `name` and
   `email`) stay as they are:
 
@@ -220,6 +220,7 @@ otherwise).
 | `decisions` | `id`, `meetingId`, `agendaItemId`, `position`, `text`, `createdAt` |
 | `actionItems` | `id`, `meetingId`, `agendaItemId`, `title`, `description`, `assigneeName`, `assignee`, `dueDate`, `status`, `completedAt`, `createdAt`, `updatedAt` |
 | `actionItemTasks` | `actionItemId`, `app`, `appName`, `taskId`, `taskUrl`, `sentAt`, `sentBy`: the action items sent as tasks to other apps of the suite |
+| `meetingBookings` | `meetingId`, `bookingId`, `bookingUrl`, `resourceId`, `resourceName`, `resourceLocation`, `startAt`, `endAt`, `status`, `attempt`, `sync`, `syncError`, `syncMessage`, `bookedAt`, `bookedBy`: the meeting rooms booked from Office Booking (see below); a document without it (from version 0.6.0 or earlier) imports as none |
 
 - Demo data is never exported. Real records are exported as `DELETE /api/suite/demo` would leave them: a reference
   to a demo record is `null` (a meeting made from a demo template, an action item of a demo user), and what removing
@@ -271,11 +272,11 @@ import.
   single sign-on subject; their first single sign-on links them by their verified email address and gives them their
   role.
 - Records keep their ids; new records get ids after them. The organization name is replaced by the imported one.
-- `urlRewrites` change the start of the stored task addresses (`taskUrl`) of action items sent to other apps: a
-  leading `from` is replaced with `to`, the longest `from` first. Other text, such as links in the minutes, is left
-  alone.
-- The import sends nothing: the app has no email, reminders or webhooks, and it does not send action items to other
-  apps again.
+- `urlRewrites` change the start of the stored addresses of other apps: the task addresses (`taskUrl`) of action
+  items sent to other apps and the room booking addresses (`bookingUrl`). A leading `from` is replaced with `to`, the
+  longest `from` first. Other text, such as links in the minutes, is left alone.
+- The import sends nothing: the app has no email, reminders or webhooks, and it does not send action items or room
+  bookings to other apps again.
 
 Response `200`:
 
@@ -295,9 +296,9 @@ Response `200`:
 | GET | `/api/dashboard` | V | Upcoming meetings, action statistics, overdue and own action items, recent decisions. |
 | GET | `/api/meetings` | V | Query: `q`, `status` (`any`/`planned`/`held`/`cancelled`), `from`, `to` (YYYY-MM-DD), `archived` (`exclude`/`include`/`only`), `page`, `pageSize` (≤ 100). Returns `{ items, total }`. |
 | POST | `/api/meetings` | E | `{ title, meetingDate, startTime?, endTime?, location?, description?, notes?, status?, templateId? }`. A template copies its agenda. |
-| GET | `/api/meetings/:id` | V | Meeting with `agenda`, `participants`, `decisions` and `actions`. |
-| PUT | `/api/meetings/:id` | E | Same fields as create (without `templateId`). |
-| DELETE | `/api/meetings/:id` | A | Deletes the meeting and everything in it. |
+| GET | `/api/meetings/:id` | V | Meeting with `agenda`, `participants`, `decisions`, `actions` and `roomBooking` (see "Meeting rooms from Office Booking"). |
+| PUT | `/api/meetings/:id` | E | Same fields as create (without `templateId`). A room booking follows the change. |
+| DELETE | `/api/meetings/:id` | A | Deletes the meeting and everything in it. `204`, or `200 { "roomBookingKept": { "url" } }` when its room booking could not be cancelled in Office Booking. |
 | POST | `/api/meetings/:id/duplicate` | E | `{ meetingDate? }`. Copies details, agenda and participants. |
 | POST | `/api/meetings/:id/archive` | E | Archives. |
 | POST | `/api/meetings/:id/unarchive` | E | Restores. |
@@ -400,6 +401,50 @@ recorded for them. Sending again to the same app gives the same task there (the 
 record per action item and app; the time and person of the first sending stay unless the app created a new task
 (the old one was deleted there). Only `http` and `https` task URLs are stored and linked. The action item's own
 status is not changed and nothing is synchronized back. Deleting the action item deletes its records.
+
+## Meeting rooms from Office Booking
+
+With `SUITE_BOOKING_URL` and single sign-on set, editors can book a meeting room from Office Booking for a meeting's
+time. Without either setting these routes answer `404` and `suiteBooking` in `/api/auth/status` is `false`.
+
+The server calls Office Booking's booking endpoints (`GET /api/suite/bookings/availability`, `POST
+/api/suite/bookings`, `PUT` and `DELETE /api/suite/bookings/{id}`) with the person's own access token, like the
+task calls above: the booking is always the person's own booking in Office Booking, under its rules and with their
+rights there. Each call has a time limit of 5 seconds.
+
+| Method | Path | Role | Description |
+|---|---|---|---|
+| GET | `/api/meetings/:id/room-booking/availability` | E | The meeting rooms and whether each is free for the meeting's time. |
+| POST | `/api/meetings/:id/room-booking` | E | `{ resource }`: books the room with that Office Booking id for the meeting. |
+| DELETE | `/api/meetings/:id/room-booking` | E | Cancels the booking. |
+| POST | `/api/meetings/:id/room-booking/sync` | E | Tries again to bring a booking that is out of step in step with the meeting. |
+
+- The time booked is the meeting's start and end time on its date in the server's time zone, widened to Office
+  Booking's 15-minute steps (10:10–10:50 books 10:00–11:00). A meeting without both times answers `no_time`.
+  `attendees` is the number of participants who are not absent or excused (or none).
+- `GET .../availability` answers `{ "state": "ok", "start", "end", "attendees", "rooms": [{ "id", "name", "location",
+  "capacity", "available", "reason", "message" }] }`; a room that cannot be booked has Office Booking's `reason`
+  (such as `booked` or `over_capacity`) and `message`.
+- `POST` sends `{ resource, start, end, title, attendees, private: false, source: { app: "meeting-minutes", title,
+  url } }` with `Idempotency-Key: meeting-minutes:meeting:<meeting id>:booking:<n>`, where `n` starts at 1 and grows
+  when the meeting is booked again after a cancellation. A lost answer and a second request give the same booking.
+  `source.title` is the meeting's title and date, `source.url` the meeting's page, so that the booking links back.
+- The answers are `200` with a state, as for tasks: `ok` with the whole `meeting`; `sign_in`, `forbidden`,
+  `unsupported`, `unavailable`; `not_bookable` with Office Booking's `reason` and `message` (the room is taken, the
+  time is outside opening hours, too many people and so on); `not_found` (the room is gone); `invalid`; `no_time`;
+  `already_booked` (one room per meeting); `not_owner` (see below); `none` (nothing to cancel).
+- The meeting's `roomBooking` is `null` or `{ resourceName, location, start, end, url, status, sync, syncError,
+  syncMessage, bookedAt, bookedBy, bookedByUserId }`, with the times as Office Booking gave them. Only `http` and
+  `https` URLs are linked, and text from Office Booking is plain text.
+- Changing the meeting's date, start or end time, or title changes the booking (`PUT`); cancelling the meeting,
+  or removing its time, cancels it (`DELETE`). The meeting keeps its change even when Office Booking cannot be
+  reached or refuses: the booking then has `sync` `update` or `cancel` with the reason in `syncError` (and Office
+  Booking's message in `syncMessage`), the page shows it, and `POST .../sync` tries again.
+- Office Booking shows a booking only to the person who made it (and its administrators). When someone else changes
+  the meeting, the booking is marked `not_owner`: the person who booked the room brings it in step. A booking
+  cancelled or deleted in Office Booking counts as cancelled here.
+- Deleting a meeting cancels its booking first; one that cannot be cancelled is named in the answer, so that it can
+  be cancelled in Office Booking.
 
 ## Templates
 
