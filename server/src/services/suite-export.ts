@@ -152,6 +152,9 @@ const ROWS = {
     taskUrl: z.string().refine(isLinkOrEmpty, 'Expected an http or https address'),
     sentAt: timestamp,
     sentBy: userRef,
+    // The task's status there, as last told (since version 0.7.0; older documents have none).
+    taskStatus: z.enum(['', 'open', 'done', 'cancelled']).default(''),
+    taskDoneAt: timestamp.nullable().default(null),
   }),
   meetingBookings: z.object({
     meetingId: rowId,
@@ -315,6 +318,8 @@ const TABLES: { key: TableKey; table: string; order: string; keyOf: (row: Row) =
       { col: 'task_url', key: 'taskUrl' },
       { col: 'sent_at', key: 'sentAt' },
       { col: 'sent_by', key: 'sentBy', user: true },
+      { col: 'task_status', key: 'taskStatus' },
+      { col: 'task_done_at', key: 'taskDoneAt' },
     ],
   },
   {

@@ -97,6 +97,15 @@ export interface SentTask {
   url: string;
   sentAt: string;
   sentBy: string | null;
+  /** The task's status in the other app as it last told it; null when not known. Optional for older servers. */
+  status?: 'open' | 'done' | 'cancelled' | null;
+  doneAt?: string | null;
+}
+
+/** The answer of POST /api/suite-tasks/status. */
+export interface TaskStatusRefresh {
+  signIn: boolean;
+  changed: number;
 }
 
 /** Where an action item can be sent as a task: each configured app's answer. Text from other apps is plain text. */

@@ -150,6 +150,44 @@ describe('send as a task', () => {
     expect(screen.queryByRole('link', { name: /Lähetetty/ })).not.toBeInTheDocument();
   });
 
+  it('shows the status of each task and asks the server once to check it, loading the action items again when it changed', async () => {
+    const open = { ...sent, status: 'open' };
+    const onboarding = { app: 'employee-onboarding', appName: 'Employee Onboarding', url: 'https://onboarding.example.test/plans/3', sentAt: sent.sentAt, sentBy: null, status: 'done', doneAt: '2026-12-09T12:00:00.000Z' };
+    let current: unknown = { ...meeting, actions: [{ ...action, sentTasks: [open, onboarding] }] };
+    const calls = mockFetch((url, init) => {
+      if (url === '/api/meetings/7') return { body: current };
+      if (url === '/api/suite-tasks/status') {
+        current = { ...meeting, actions: [{ ...action, status: 'done', state: 'done', sentTasks: [{ ...open, status: 'done', doneAt: '2026-12-10T08:00:00.000Z' }, onboarding] }] };
+        return { body: { signIn: false, changed: 1 } };
+      }
+      return routes()(url, init);
+    });
+    renderWithProviders(<AppRoutes />, { path: '/meetings/7?tab=actions' });
+    expect(await screen.findByText('Done 9 Dec 2026')).toBeInTheDocument();
+    // The check asks only about the action items whose tasks may still change, and the page loads them again.
+    expect(await screen.findByText('Done 10 Dec 2026')).toBeInTheDocument();
+    const status = calls.filter((c) => c.url === '/api/suite-tasks/status');
+    expect(status).toHaveLength(1);
+    expect(JSON.parse(String(status[0]!.init.body))).toEqual({ actionIds: [3] });
+    expect(screen.getByRole('checkbox', { name: 'Mark “Order the year-end inventory list” as done' })).toBeChecked();
+  });
+
+  it('does not ask about task status when every task is finished', async () => {
+    const finished = { ...meeting, actions: [{ ...action, sentTasks: [{ ...sent, status: 'cancelled' }] }] };
+    const calls = mockFetch((url, init) => (url === '/api/meetings/7' ? { body: finished } : routes()(url, init)));
+    renderWithProviders(<AppRoutes />, { path: '/meetings/7?tab=actions' });
+    expect(await screen.findByText('Cancelled', { selector: '.task-status' })).toBeInTheDocument();
+    expect(calls.some((c) => c.url === '/api/suite-tasks/status')).toBe(false);
+  });
+
+  it('does not ask about task status for viewers, but shows it', async () => {
+    const withOpen = { ...meeting, actions: [{ ...action, sentTasks: [{ ...sent, status: 'open' }] }] };
+    const calls = mockFetch((url, init) => (url === '/api/meetings/7' ? { body: withOpen } : routes({ user: viewer })(url, init)));
+    renderWithProviders(<AppRoutes />, { path: '/meetings/7?tab=actions' });
+    expect(await screen.findByText('Not done yet')).toBeInTheDocument();
+    expect(calls.some((c) => c.url === '/api/suite-tasks/status')).toBe(false);
+  });
+
   it('marks the apps it was already sent to and uses Finnish labels', async () => {
     const withSent = { ...meeting, actions: [{ ...action, sentTasks: [sent] }] };
     mockFetch((url, init) => (url === '/api/meetings/7' ? { body: withSent } : routes({ user: { ...editor, locale: 'fi' } })(url, init)));

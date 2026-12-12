@@ -2,9 +2,9 @@
 // from the other apps is rendered as plain text (React escapes it), and only http(s) links are followed.
 import { useEffect, useId, useRef, useState, type KeyboardEvent } from 'react';
 import { useLocation } from 'react-router';
-import { ExternalLink, Send, X } from 'lucide-react';
+import { CheckCircle2, Circle, ExternalLink, Send, X, XCircle } from 'lucide-react';
 import { api } from '../api/client.ts';
-import type { ActionItem, SendTaskResult, SendTaskState, SentTask, TaskTargets } from '../api/types.ts';
+import type { ActionItem, SendTaskResult, SendTaskState, SentTask, TaskStatusRefresh, TaskTargets } from '../api/types.ts';
 import { useI18n, type MessageKey } from '../i18n/index.tsx';
 import { ErrorNotice, Loading, Notice } from './ui.tsx';
 
@@ -24,7 +24,25 @@ function useSignInUrl(): string {
   return `/auth/oidc/login?next=${encodeURIComponent(`${location.pathname}${location.search}`)}`;
 }
 
-/** "Sent to <app>" lines of an action item, each linking to the task in its app. */
+/** The task's status in the other app, with text and icon (never colour alone). */
+function TaskStatusBadge({ task }: { task: SentTask }) {
+  const { t, formatDate } = useI18n();
+  if (!task.status) return null;
+  const text =
+    task.status === 'done'
+      ? task.doneAt
+        ? t('suiteTask.status.doneOn', { date: formatDate(task.doneAt) })
+        : t('suiteTask.status.done')
+      : t(task.status === 'cancelled' ? 'suiteTask.status.cancelled' : 'suiteTask.status.open');
+  const Icon = task.status === 'done' ? CheckCircle2 : task.status === 'cancelled' ? XCircle : Circle;
+  return (
+    <span className={`task-status task-status--${task.status}`}>
+      <Icon size={12} aria-hidden="true" /> {text}
+    </span>
+  );
+}
+
+/** "Sent to <app>" lines of an action item, each linking to the task in its app, with the task's status there. */
 export function SentTasks({ tasks }: { tasks: SentTask[] | undefined }) {
   const { t, formatDate } = useI18n();
   if (!tasks?.length) return null;
@@ -43,6 +61,7 @@ export function SentTasks({ tasks }: { tasks: SentTask[] | undefined }) {
             ) : (
               <span>{label}</span>
             )}
+            <TaskStatusBadge task={s} />
             <span className="sent-tasks__meta">
               {s.sentBy ? t('suiteTask.sentMeta', { date: formatDate(s.sentAt), name: s.sentBy }) : formatDate(s.sentAt)}
             </span>
@@ -51,6 +70,35 @@ export function SentTasks({ tasks }: { tasks: SentTask[] | undefined }) {
       })}
     </ul>
   );
+}
+
+/**
+ * Asks the server, once for each set of action items shown, to check the status of their tasks in the other apps
+ * (it asks each task at most once a minute), and calls `onChanged` when something changed, so that the page loads
+ * the action items again. Only for people who may edit action items, with the feature on, and only for action items
+ * with tasks whose status may still change. Failures are left silent: the page shows what it knew.
+ */
+export function useTaskStatusRefresh(actions: ActionItem[] | null | undefined, enabled: boolean, onChanged: () => unknown): void {
+  const ids = (actions ?? [])
+    .filter((a) => (a.sentTasks ?? []).some((s) => s.status !== 'done' && s.status !== 'cancelled'))
+    .map((a) => a.id)
+    .slice(0, 500);
+  const key = enabled ? ids.join(',') : '';
+  const asked = useRef('');
+  const changed = useRef(onChanged);
+  useEffect(() => {
+    changed.current = onChanged;
+  });
+  useEffect(() => {
+    if (!key || asked.current === key) return;
+    asked.current = key;
+    api
+      .post<TaskStatusRefresh>('/api/suite-tasks/status', { actionIds: key.split(',').map(Number) })
+      .then((res) => {
+        if (res.changed > 0) void changed.current();
+      })
+      .catch(() => undefined);
+  }, [key]);
 }
 
 const FAILURES: Record<Exclude<SendTaskState, 'ok' | 'sign_in'>, MessageKey> = {

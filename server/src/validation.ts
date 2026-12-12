@@ -50,6 +50,11 @@ export const suiteTaskBody = z.object({
   target: z.string().regex(/^[A-Za-z0-9_.:-]{1,80}$/, 'Invalid target'),
 });
 
+/** The action items on the page whose tasks' status to ask about. */
+export const suiteTaskStatusBody = z.object({
+  actionIds: z.array(z.number().int().positive().max(Number.MAX_SAFE_INTEGER)).max(500),
+});
+
 /** A room to book for a meeting, by its id in Office Booking. */
 export const roomBookingBody = z.object({
   resource: z.string().regex(/^[A-Za-z0-9_.:-]{1,80}$/, 'Invalid room'),

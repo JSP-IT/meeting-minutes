@@ -6,7 +6,7 @@ import type { ActionItem } from '../api/types.ts';
 import { useAuth } from '../auth.tsx';
 import { useI18n, type MessageKey } from '../i18n/index.tsx';
 import { ActionStateBadge, Card, EmptyState, ErrorNotice, Loading, PageHeader, useLoader } from '../components/ui.tsx';
-import { SentTasks } from '../components/SuiteTasks.tsx';
+import { SentTasks, useTaskStatusRefresh } from '../components/SuiteTasks.tsx';
 
 const FILTERS: { key: string; label: MessageKey }[] = [
   { key: 'pending', label: 'actions.filter.pending' },
@@ -17,7 +17,7 @@ const FILTERS: { key: string; label: MessageKey }[] = [
 
 export function ActionsPage() {
   const { t, formatDate } = useI18n();
-  const { canEdit } = useAuth();
+  const { canEdit, status: auth } = useAuth();
   const [params, setParams] = useSearchParams();
   const status = FILTERS.some((f) => f.key === params.get('status')) ? params.get('status')! : 'pending';
   const mine = params.get('mine') === '1';
@@ -30,6 +30,8 @@ export function ActionsPage() {
     () => api.get<ActionItem[]>(`/api/actions${qs({ status, assignee: mine ? 'me' : 'any', q })}`),
     [status, mine, q],
   );
+  // The status of tasks sent to other apps; a task done there marks its action item done.
+  useTaskStatusRefresh(data, canEdit && !!auth?.suiteTasks, reload);
 
   const update = (changes: Record<string, string | null>) => {
     const next = new URLSearchParams(params);

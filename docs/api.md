@@ -187,7 +187,7 @@ otherwise).
   "app": "meeting-minutes",
   "format": "meeting-minutes-suite-export",
   "formatVersion": 1,
-  "appVersion": "0.6.0",
+  "appVersion": "0.7.0",
   "exportedAt": "2026-12-08T10:15:00.000Z",
   "users": [
     { "ref": "u1", "email": "maija@example.com", "name": "Maija Virtanen", "active": true, "prefs": { "locale": "fi" } }
@@ -219,7 +219,7 @@ otherwise).
 | `agendaItems` | `id`, `meetingId`, `position`, `title`, `presenter`, `durationMinutes`, `notes` |
 | `decisions` | `id`, `meetingId`, `agendaItemId`, `position`, `text`, `createdAt` |
 | `actionItems` | `id`, `meetingId`, `agendaItemId`, `title`, `description`, `assigneeName`, `assignee`, `dueDate`, `status`, `completedAt`, `createdAt`, `updatedAt` |
-| `actionItemTasks` | `actionItemId`, `app`, `appName`, `taskId`, `taskUrl`, `sentAt`, `sentBy`: the action items sent as tasks to other apps of the suite |
+| `actionItemTasks` | `actionItemId`, `app`, `appName`, `taskId`, `taskUrl`, `sentAt`, `sentBy`, `taskStatus`, `taskDoneAt`: the action items sent as tasks to other apps of the suite and their status there (documents from version 0.6.0 or earlier have no status) |
 | `meetingBookings` | `meetingId`, `bookingId`, `bookingUrl`, `resourceId`, `resourceName`, `resourceLocation`, `startAt`, `endAt`, `status`, `attempt`, `sync`, `syncError`, `syncMessage`, `bookedAt`, `bookedBy`: the meeting rooms booked from Office Booking (see below); a document without it (from version 0.6.0 or earlier) imports as none |
 
 - Demo data is never exported. Real records are exported as `DELETE /api/suite/demo` would leave them: a reference
@@ -399,8 +399,31 @@ The answer is always `200` with a state, so that the web client keeps the sessio
 `not_found` (the target no longer exists there) and `unknown_app` (no configured app answers as `app`); nothing is
 recorded for them. Sending again to the same app gives the same task there (the same idempotency key) and keeps one
 record per action item and app; the time and person of the first sending stay unless the app created a new task
-(the old one was deleted there). Only `http` and `https` task URLs are stored and linked. The action item's own
-status is not changed and nothing is synchronized back. Deleting the action item deletes its records.
+(the old one was deleted there). Only `http` and `https` task URLs are stored and linked. Sending does not change
+the action item's own status. Deleting the action item deletes its records.
+
+### The status of sent tasks
+
+| Method | Path | Role | Description |
+|---|---|---|---|
+| POST | `/api/suite-tasks/status` | E | `{ actionIds: [3, 4] }` (at most 500): checks the status of these action items' tasks in the other apps. |
+
+The web client calls it when an editor opens a meeting's action items or the action item list, with the action items
+on the page whose tasks may still change. The server asks each app's `GET /api/suite/tasks?ids=<id>,<id>` (at most
+50 ids a request, the apps in parallel, with the person's own access token) only about tasks that are not yet
+`done` or `cancelled` and were not asked about in the last minute. Each entry of `sentTasks` then has `status`
+(`open`, `done`, `cancelled`, or `null` when not known: not asked yet, or the app's version has no status endpoint)
+and `doneAt` (an ISO time in UTC with `done`, else `null`).
+
+- When a task becomes `done`, its action item becomes done too, once, with `completedAt` the time it was done there
+  (or now, if that is in the future). A person who opens the action item again keeps it open: the same task does
+  not mark it done again. A `cancelled` task changes nothing in the action item.
+- A task that the app no longer shows (deleted, or the person may not see it), an app that cannot be reached, or an
+  answer of the wrong shape keeps what was known. Sending the action item again and getting a new task there clears
+  the status.
+- The answer is `{ "signIn": false, "changed": 1 }`: `changed` is the number of action items whose task status or own
+  status changed, and `signIn` is `true` when the session has no tokens or an app did not accept the token.
+- The export keeps `taskStatus` (`""` when not known) and `taskDoneAt` of each sent task.
 
 ## Meeting rooms from Office Booking
 

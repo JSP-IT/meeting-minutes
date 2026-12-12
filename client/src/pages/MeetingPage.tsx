@@ -20,7 +20,7 @@ import {
   useFlash,
   useLoader,
 } from '../components/ui.tsx';
-import { SendTaskDialog, SentTasks } from '../components/SuiteTasks.tsx';
+import { SendTaskDialog, SentTasks, useTaskStatusRefresh } from '../components/SuiteTasks.tsx';
 import { RoomBookingSection, RoomFact } from '../components/RoomBooking.tsx';
 
 type TabKey = 'details' | 'agenda' | 'participants' | 'decisions' | 'actions';
@@ -603,6 +603,8 @@ function ActionsTab({ meeting, onChanged, readOnly, directory }: { meeting: Meet
   const [error, setError] = useState<unknown>(null);
   // "Send as a task" to other JSP-IT Business Suite apps, for people who may edit action items.
   const canSend = !readOnly && !!auth?.suiteTasks;
+  // The status of tasks sent to other apps; a task done there marks its action item done.
+  useTaskStatusRefresh(meeting.actions, canSend, onChanged);
   const [sending, setSending] = useState<ActionItem | null>(null);
   const [sentNotice, setSentNotice] = useState('');
   const trigger = useRef<HTMLElement | null>(null);

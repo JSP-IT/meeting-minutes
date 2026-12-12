@@ -15,7 +15,7 @@ Everything runs on your own server with a single SQLite file. No external AI ser
 
 ![Dashboard with upcoming meetings, open and overdue action items and recent decisions](docs/screenshots/dashboard.png)
 
-> **Status: v0.6.0.** Moves with all its data to another [JSP-IT Business Suite](https://github.com/JSP-IT/jsp-business-suite) installation: the suite exports everything the app holds and imports it into the apps of a new installation. Version 0.5.0 added sending action items as tasks to Business Checklists and Employee Onboarding, 0.4.0 removable demo data and the person's agenda over a range of days, 0.3.0 the suite dashboard's feed, and 0.2.0 single sign-on (OpenID Connect) and the suite integration. See the [changelog](CHANGELOG.md).
+> **Status: v0.7.0.** Books a meeting room from Office Booking for a meeting, and follows the status of action items sent as tasks to other apps, marking an action item done when its task is done there. Version 0.6.0 added moving with all its data to another [JSP-IT Business Suite](https://github.com/JSP-IT/jsp-business-suite) installation, 0.5.0 sending action items as tasks to Business Checklists and Employee Onboarding, 0.4.0 removable demo data and the person's agenda over a range of days, 0.3.0 the suite dashboard's feed, and 0.2.0 single sign-on (OpenID Connect) and the suite integration. See the [changelog](CHANGELOG.md).
 
 ## Contents
 
@@ -56,8 +56,8 @@ Everything runs on your own server with a single SQLite file. No external AI ser
 - **Security**: sign-in with scrypt-hashed passwords, roles, CSRF protection, strict Content-Security-Policy,
   input validation on every endpoint. See [Security](#security).
 - **Single sign-on**: optional sign-in through an OpenID Connect provider such as Keycloak, and a summary, the
-  day's meetings and action items, the person's agenda, removable demo data, action items as tasks in other apps and
-  moving to another installation for the [JSP-IT Business Suite](https://github.com/JSP-IT/jsp-business-suite). See
+  day's meetings and action items, the person's agenda, removable demo data, action items as tasks in other apps
+  with their status, meeting rooms from Office Booking and moving to another installation for the [JSP-IT Business Suite](https://github.com/JSP-IT/jsp-business-suite). See
   [Single sign-on and JSP-IT Business Suite](#single-sign-on-and-jsp-it-business-suite).
 
 ## Screenshots
@@ -280,7 +280,7 @@ Then set `OIDC_ISSUER`, `OIDC_CLIENT_ID`, `OIDC_CLIENT_SECRET` and `PUBLIC_URL` 
 
 JSP-IT Business Suite moves everything this app holds to another installation, for example from a hosted suite to
 your own server: templates, meetings with their agenda, minutes, participants, decisions and action items, which
-action items were sent as tasks to which app, the organization name and the people they refer to. The suite's
+action items were sent as tasks to which app (with the tasks' status), the meetings' room bookings, the organization name and the people they refer to. The suite's
 dashboard exports the data of every app into one package and imports it into the apps of a new, empty installation;
 the records keep their ids, so links between the apps keep working, and the links to tasks in the other apps are
 moved to the new addresses. Demo data, passwords, sessions and tokens are not moved. People are matched by email
@@ -297,8 +297,13 @@ progress that the person may add tasks to. After the person picks one and confir
 with the action item's text (the title shortened to 160 characters, the full text in its details), deadline,
 responsible person (by email: the linked user's, or that of a participant with the same name) and a link back to
 the meeting. The action item then shows **Sent to Business Checklists** (or the other app's name) with a link to
-the task, also in the action item list. Sending again to the same app gives the same task, and the action item's
-own status stays independent: nothing is synchronized back.
+the task, also in the action item list. Sending again to the same app gives the same task.
+
+- **The task's status.** When an editor opens a meeting's action items or the action item list, the app asks the
+  other apps how the tasks are doing and shows it next to the link: **Not done yet**, **Done** with the date, or
+  **Cancelled**. When the task is done there, the action item becomes done too, once: a person who opens it again
+  here keeps it open. Each task is asked about at most once a minute, and only until it is done or cancelled. An app
+  whose version does not tell the status shows none, and an app that cannot be reached changes nothing.
 
 - **The person's own rights.** The app's server calls the other app with the signed-in person's own access token,
   and the other app applies the person's own role there. There are no service accounts or secrets shared between
