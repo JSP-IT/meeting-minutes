@@ -15,6 +15,12 @@ const MAX_TARGETS = 100;
 const TITLE_MAX = 160;
 const DETAIL_MAX = 2000;
 const SOURCE_TITLE_MAX = 200;
+/** At most this many task ids in one status request, as the contract allows. */
+const STATUS_BATCH = 50;
+/** Each task is asked about at most once in this time. */
+const STATUS_INTERVAL_MS = 60_000;
+/** At most this many action items in one status refresh. */
+export const MAX_STATUS_ACTIONS = 500;
 
 export interface TaskTarget {
   id: string;
@@ -74,6 +80,27 @@ export function parseTask(body: unknown, app: string): { id: string; url: string
   const id = body.task.id;
   if ((typeof id !== 'string' && typeof id !== 'number') || String(id).length === 0 || String(id).length > 200) return null;
   return { id: String(id), url: isHttpUrl(body.task.url) ? body.task.url : '' };
+}
+
+export type TaskStatus = 'open' | 'done' | 'cancelled';
+
+/** An RFC 3339 time with an offset. */
+const RFC3339 = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{1,9})?(Z|[+-]\d{2}:\d{2})$/;
+
+/**
+ * Reads a task status answer (`GET /api/suite/tasks?ids=`); null when its shape is wrong. Tasks of a wrong shape are
+ * left out. `doneAt` is kept only for a done task, as an ISO time in UTC.
+ */
+export function parseTaskStatuses(body: unknown, app: string): Map<string, { status: TaskStatus; doneAt: string | null }> | null {
+  if (!isRecord(body) || body.contract !== 1 || body.app !== app || !Array.isArray(body.tasks)) return null;
+  const tasks = new Map<string, { status: TaskStatus; doneAt: string | null }>();
+  for (const t of body.tasks.slice(0, STATUS_BATCH)) {
+    if (!isRecord(t) || typeof t.id !== 'string' || !TARGET_ID_PATTERN.test(t.id) || tasks.has(t.id)) continue;
+    if (t.status !== 'open' && t.status !== 'done' && t.status !== 'cancelled') continue;
+    const doneAt = t.status === 'done' && typeof t.doneAt === 'string' && RFC3339.test(t.doneAt) && !Number.isNaN(Date.parse(t.doneAt));
+    tasks.set(t.id, { status: t.status, doneAt: doneAt ? new Date(t.doneAt as string).toISOString() : null });
+  }
+  return tasks;
 }
 
 /** The request body of POST /api/suite/tasks for an action item. */
@@ -208,9 +235,101 @@ export class SuiteTasks {
          ON CONFLICT (action_item_id, app) DO UPDATE SET app_name = excluded.app_name, task_id = excluded.task_id,
            task_url = excluded.task_url,
            sent_at = CASE WHEN task_id = excluded.task_id THEN sent_at ELSE excluded.sent_at END,
-           sent_by = CASE WHEN task_id = excluded.task_id THEN sent_by ELSE excluded.sent_by END`,
+           sent_by = CASE WHEN task_id = excluded.task_id THEN sent_by ELSE excluded.sent_by END,
+           task_status = CASE WHEN task_id = excluded.task_id THEN task_status ELSE '' END,
+           task_done_at = CASE WHEN task_id = excluded.task_id THEN task_done_at ELSE NULL END,
+           status_checked_at = CASE WHEN task_id = excluded.task_id THEN status_checked_at ELSE NULL END,
+           done_applied = CASE WHEN task_id = excluded.task_id THEN done_applied ELSE 0 END`,
       )
       .run(action.id, app, appName, task.id, task.url, this.now().toISOString(), user.id);
     return { state: 'ok', action: this.meetings.getAction(action.id), appName };
+  }
+
+  /**
+   * Asks the apps how the tasks of the action items `actionIds` are doing (`GET /api/suite/tasks?ids=`), with the
+   * person's token, and records it. Only tasks that are not yet done or cancelled and were not asked about in the
+   * last minute are asked about, in batches of 50 per app, the apps in parallel. A task that is done marks its action
+   * item done, once (with the time it was done there): a person who opens the action item again keeps it open.
+   * A task the app no longer shows keeps what was known. Never throws for the other apps. `changed` counts the
+   * action items whose task status or own status changed; `signIn` tells that an app did not accept the token.
+   */
+  async refreshStatus(
+    actionIds: number[],
+    accessToken: string,
+    lang: Lang,
+    log?: Parameters<SuiteCalls['call']>[2],
+  ): Promise<{ signIn: boolean; changed: number }> {
+    const now = this.now();
+    const due = this.db
+      .prepare(
+        `SELECT action_item_id AS actionId, app, task_id AS taskId, task_status AS status, task_done_at AS doneAt
+           FROM action_item_tasks
+          WHERE action_item_id IN (SELECT value FROM json_each(?))
+            AND task_status NOT IN ('done', 'cancelled')
+            AND (status_checked_at IS NULL OR status_checked_at <= ?)
+          ORDER BY action_item_id, app`,
+      )
+      .all(JSON.stringify(actionIds.slice(0, MAX_STATUS_ACTIONS)), new Date(now.getTime() - STATUS_INTERVAL_MS).toISOString()) as unknown as {
+      actionId: number;
+      app: string;
+      taskId: string;
+      status: TaskStatus | '';
+      doneAt: string | null;
+    }[];
+    const rows = due.filter((r) => TARGET_ID_PATTERN.test(r.taskId));
+    if (rows.length === 0) return { signIn: false, changed: 0 };
+    // The apps' addresses are learned from their targets answers (as when sending).
+    if (rows.some((r) => !this.appUrls.has(r.app))) await this.targets(accessToken, lang, log);
+
+    const byApp = new Map<string, typeof rows>();
+    for (const r of rows) byApp.set(r.app, [...(byApp.get(r.app) ?? []), r]);
+    const checked = this.db.prepare('UPDATE action_item_tasks SET status_checked_at = ? WHERE action_item_id = ? AND app = ?');
+    const record = this.db.prepare(
+      'UPDATE action_item_tasks SET task_status = ?, task_done_at = ? WHERE action_item_id = ? AND app = ? AND task_id = ?',
+    );
+    let signIn = false;
+    const changed = new Set<number>();
+    await Promise.all(
+      [...byApp].map(async ([app, list]) => {
+        const base = this.appUrls.get(app);
+        if (!base) return;
+        for (let i = 0; i < list.length; i += STATUS_BATCH) {
+          const batch = list.slice(i, i + STATUS_BATCH);
+          const ids = [...new Set(batch.map((r) => r.taskId))];
+          const res = await this.calls.call(`${base}/api/suite/tasks?${new URLSearchParams({ ids: ids.join(',') }).toString()}`, { method: 'GET', accessToken, lang }, log);
+          if (res.state === 'sign_in') signIn = true;
+          // Whatever the answer, each task waits a minute before it is asked about again.
+          const at = this.now().toISOString();
+          for (const r of batch) checked.run(at, r.actionId, app);
+          if (res.state !== 'ok') continue;
+          const tasks = parseTaskStatuses(res.body, app);
+          if (!tasks) {
+            log?.warn({ url: base }, 'JSP-IT Business Suite app sent a task status answer of the wrong shape');
+            continue;
+          }
+          for (const r of batch) {
+            const task = tasks.get(r.taskId);
+            if (!task) continue;
+            if (task.status !== r.status || task.doneAt !== r.doneAt) {
+              record.run(task.status, task.doneAt, r.actionId, app, r.taskId);
+              changed.add(r.actionId);
+            }
+            if (task.status === 'done' && this.applyDone(r.actionId, app, task.doneAt)) changed.add(r.actionId);
+          }
+        }
+      }),
+    );
+    return { signIn, changed: changed.size };
+  }
+
+  /** A done task marks its action item done, once. Returns whether the action item changed. */
+  private applyDone(actionId: number, app: string, doneAt: string | null): boolean {
+    const first = this.db
+      .prepare('UPDATE action_item_tasks SET done_applied = 1 WHERE action_item_id = ? AND app = ? AND done_applied = 0')
+      .run(actionId, app);
+    if (first.changes === 0) return false;
+    const now = this.now().toISOString();
+    const completedAt = doneAt && doneAt < now ? doneAt : now;
+    return this.meetings.completeFromTask(actionId, completedAt);
   }
 }

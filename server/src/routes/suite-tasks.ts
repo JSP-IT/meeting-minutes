@@ -4,7 +4,7 @@
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import type { AppContext } from '../http.ts';
 import { HttpError, parse, requireRole } from '../http.ts';
-import { idParams, suiteTaskBody } from '../validation.ts';
+import { idParams, suiteTaskBody, suiteTaskStatusBody } from '../validation.ts';
 
 export async function registerSuiteTaskRoutes(app: FastifyInstance, ctx: AppContext): Promise<void> {
   /** The feature, or 404 when it is off. */
@@ -43,5 +43,21 @@ export async function registerSuiteTaskRoutes(app: FastifyInstance, ctx: AppCont
     const token = await accessToken(req);
     if (!token) return { state: 'sign_in' };
     return tasks.send(id, body.app, body.target, user, token, user.locale, req.log);
+  });
+
+  /**
+   * Asks the other apps how the tasks of the action items `actionIds` (those on the person's page) are doing, and
+   * records it; a task that is done marks its action item done, once. Each task is asked about at most once a minute.
+   * Answers `{ signIn, changed }`: `changed` is the number of action items that changed, so that the page loads them
+   * again. Never an HTTP error for the other apps.
+   */
+  app.post('/api/suite-tasks/status', async (req) => {
+    const user = requireRole(req, 'editor');
+    const { tasks } = feature();
+    const body = parse(suiteTaskStatusBody, req.body);
+    if (body.actionIds.length === 0) return { signIn: false, changed: 0 };
+    const token = await accessToken(req);
+    if (!token) return { signIn: true, changed: 0 };
+    return tasks.refreshStatus(body.actionIds, token, user.locale, req.log);
   });
 }

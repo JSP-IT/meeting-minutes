@@ -1600,6 +1600,33 @@ fieldset:disabled textarea {
 .sent-tasks__meta {
   color: var(--muted);
 }
+/* The task's status in the other app: the action item badges' colours (WCAG AA in both themes), with text and icon. */
+.task-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0 8px 0 6px;
+  border-radius: 999px;
+  font-size: 0.8rem;
+  font-weight: 600;
+  line-height: 1.6;
+  white-space: nowrap;
+}
+.task-status svg {
+  display: block;
+}
+.task-status--open {
+  color: var(--a-open-fg);
+  background: var(--a-open-bg);
+}
+.task-status--done {
+  color: var(--a-done-fg);
+  background: var(--a-done-bg);
+}
+.task-status--cancelled {
+  color: var(--s-cancelled-fg);
+  background: var(--s-cancelled-bg);
+}
 
 .modal-backdrop {
   position: fixed;
@@ -1668,6 +1695,37 @@ fieldset:disabled textarea {
   font-size: 0.875rem;
   color: var(--muted);
   overflow-wrap: anywhere;
+}
+.task-target--disabled {
+  cursor: default;
+}
+
+/* The meeting room booked from Office Booking, below the meeting's details. */
+.room-booking {
+  margin-top: 20px;
+  padding-top: 16px;
+  border-top: 1px solid var(--border);
+}
+.room-booking__title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 8px;
+  font-size: 1.05rem;
+}
+.room-booking__booked {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+}
+.room-booking__booked p {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.room-booking .notice .button {
+  margin-left: 8px;
 }
 
 /* ---- New meeting & templates ----------------------------------------------------------------- */

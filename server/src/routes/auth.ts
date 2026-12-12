@@ -71,6 +71,8 @@ export async function registerAuthRoutes(app: FastifyInstance, ctx: AppContext):
       suiteUrl,
       // "Send as a task" to other JSP-IT Business Suite apps is available (SUITE_TASK_URLS with single sign-on).
       suiteTasks: ctx.suiteTasks !== null,
+      // "Book a room" from Office Booking is available (SUITE_BOOKING_URL with single sign-on).
+      suiteBooking: ctx.suiteBookings !== null,
       canChangePassword: req.user ? canChangePassword(req.user.id) : undefined,
       // Only with single sign-on only: otherwise the sign-in page is as it was.
       ...(ssoOnly ? { ssoAuto, signedOut } : {}),

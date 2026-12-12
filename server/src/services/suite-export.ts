@@ -55,6 +55,13 @@ const isLinkOrEmpty = (s: string) => {
     return false;
   }
 };
+/** Ids of other suite apps, such as a booking's id in Office Booking. */
+const SUITE_ID = /^[A-Za-z0-9_.:-]{1,80}$/;
+/** An RFC 3339 time with an offset, as another app gave it. */
+const offsetTime = z
+  .string()
+  .max(40)
+  .refine((s) => /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{1,9})?(Z|[+-]\d{2}:\d{2})$/.test(s) && !Number.isNaN(Date.parse(s)), 'Expected an RFC 3339 time');
 const emailOrEmpty = z
   .string()
   .max(254)
@@ -145,8 +152,31 @@ const ROWS = {
     taskUrl: z.string().refine(isLinkOrEmpty, 'Expected an http or https address'),
     sentAt: timestamp,
     sentBy: userRef,
+    // The task's status there, as last told (since version 0.7.0; older documents have none).
+    taskStatus: z.enum(['', 'open', 'done', 'cancelled']).default(''),
+    taskDoneAt: timestamp.nullable().default(null),
+  }),
+  meetingBookings: z.object({
+    meetingId: rowId,
+    bookingId: z.string().regex(SUITE_ID),
+    bookingUrl: z.string().refine(isLinkOrEmpty, 'Expected an http or https address'),
+    resourceId: z.string().regex(SUITE_ID),
+    resourceName: requiredStr(200),
+    resourceLocation: str(200),
+    startAt: offsetTime,
+    endAt: offsetTime,
+    status: z.enum(['active', 'cancelled']),
+    attempt: z.number().int().min(1).max(1_000_000),
+    sync: z.enum(['ok', 'update', 'cancel']),
+    syncError: z.string().regex(/^[a-z_]{0,40}$/),
+    syncMessage: str(500),
+    bookedAt: timestamp,
+    bookedBy: userRef,
   }),
 };
+
+/** Tables that older documents do not have: missing means none. */
+const OPTIONAL_TABLES = new Set<string>(['meetingBookings']);
 
 type TableKey = keyof typeof ROWS;
 type Row = Record<string, unknown>;
@@ -288,6 +318,31 @@ const TABLES: { key: TableKey; table: string; order: string; keyOf: (row: Row) =
       { col: 'task_url', key: 'taskUrl' },
       { col: 'sent_at', key: 'sentAt' },
       { col: 'sent_by', key: 'sentBy', user: true },
+      { col: 'task_status', key: 'taskStatus' },
+      { col: 'task_done_at', key: 'taskDoneAt' },
+    ],
+  },
+  {
+    key: 'meetingBookings',
+    table: 'meeting_bookings',
+    order: 'meeting_id',
+    keyOf: (r) => String(r.meetingId),
+    fields: [
+      { col: 'meeting_id', key: 'meetingId', ref: 'meetings' },
+      { col: 'booking_id', key: 'bookingId' },
+      { col: 'booking_url', key: 'bookingUrl' },
+      { col: 'resource_id', key: 'resourceId' },
+      { col: 'resource_name', key: 'resourceName' },
+      { col: 'resource_location', key: 'resourceLocation' },
+      { col: 'start_at', key: 'startAt' },
+      { col: 'end_at', key: 'endAt' },
+      { col: 'status', key: 'status' },
+      { col: 'attempt', key: 'attempt' },
+      { col: 'sync', key: 'sync' },
+      { col: 'sync_error', key: 'syncError' },
+      { col: 'sync_message', key: 'syncMessage' },
+      { col: 'booked_at', key: 'bookedAt' },
+      { col: 'booked_by', key: 'bookedBy', user: true },
     ],
   },
 ];
@@ -297,7 +352,10 @@ const COUNTED = ['templates', 'meetings', 'decisions', 'actionItems'] as const s
 type Counts = Partial<Record<(typeof COUNTED)[number], number>>;
 
 /** Stored absolute addresses that point to suite apps, rewritten by `urlRewrites`. */
-const URL_FIELDS: { key: TableKey; field: string }[] = [{ key: 'actionItemTasks', field: 'taskUrl' }];
+const URL_FIELDS: { key: TableKey; field: string }[] = [
+  { key: 'actionItemTasks', field: 'taskUrl' },
+  { key: 'meetingBookings', field: 'bookingUrl' },
+];
 
 const userSchema = z.object({
   ref: z.string().min(1).max(100),
@@ -308,7 +366,7 @@ const userSchema = z.object({
 });
 
 function tableArrays() {
-  return Object.fromEntries(Object.entries(ROWS).map(([k, schema]) => [k, z.array(schema)])) as {
+  return Object.fromEntries(Object.entries(ROWS).map(([k, schema]) => [k, OPTIONAL_TABLES.has(k) ? z.array(schema).default([]) : z.array(schema)])) as {
     [K in TableKey]: z.ZodArray<(typeof ROWS)[K]>;
   };
 }

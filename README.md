@@ -15,7 +15,7 @@ Everything runs on your own server with a single SQLite file. No external AI ser
 
 ![Dashboard with upcoming meetings, open and overdue action items and recent decisions](docs/screenshots/dashboard.png)
 
-> **Status: v0.6.0.** Moves with all its data to another [JSP-IT Business Suite](https://github.com/JSP-IT/jsp-business-suite) installation: the suite exports everything the app holds and imports it into the apps of a new installation. Version 0.5.0 added sending action items as tasks to Business Checklists and Employee Onboarding, 0.4.0 removable demo data and the person's agenda over a range of days, 0.3.0 the suite dashboard's feed, and 0.2.0 single sign-on (OpenID Connect) and the suite integration. See the [changelog](CHANGELOG.md).
+> **Status: v0.7.0.** Books a meeting room from Office Booking for a meeting, and follows the status of action items sent as tasks to other apps, marking an action item done when its task is done there. Version 0.6.0 added moving with all its data to another [JSP-IT Business Suite](https://github.com/JSP-IT/jsp-business-suite) installation, 0.5.0 sending action items as tasks to Business Checklists and Employee Onboarding, 0.4.0 removable demo data and the person's agenda over a range of days, 0.3.0 the suite dashboard's feed, and 0.2.0 single sign-on (OpenID Connect) and the suite integration. See the [changelog](CHANGELOG.md).
 
 ## Contents
 
@@ -56,8 +56,8 @@ Everything runs on your own server with a single SQLite file. No external AI ser
 - **Security**: sign-in with scrypt-hashed passwords, roles, CSRF protection, strict Content-Security-Policy,
   input validation on every endpoint. See [Security](#security).
 - **Single sign-on**: optional sign-in through an OpenID Connect provider such as Keycloak, and a summary, the
-  day's meetings and action items, the person's agenda, removable demo data, action items as tasks in other apps and
-  moving to another installation for the [JSP-IT Business Suite](https://github.com/JSP-IT/jsp-business-suite). See
+  day's meetings and action items, the person's agenda, removable demo data, action items as tasks in other apps
+  with their status, meeting rooms from Office Booking and moving to another installation for the [JSP-IT Business Suite](https://github.com/JSP-IT/jsp-business-suite). See
   [Single sign-on and JSP-IT Business Suite](#single-sign-on-and-jsp-it-business-suite).
 
 ## Screenshots
@@ -197,6 +197,7 @@ All settings are environment variables; see [.env.example](.env.example).
 | `AUTH_LOCAL_LOGIN` | `true` | `false` turns off password sign-in, the first-run setup page and user and password management when single sign-on is on. |
 | `SUITE_URL` | – | Address of the JSP-IT Business Suite dashboard, linked from the navigation. |
 | `SUITE_TASK_URLS` | – | Internal base URLs of the JSP-IT Business Suite apps that take action items as tasks, comma separated, for example `http://business-checklists:3000,http://employee-onboarding:8000`. Needs single sign-on; empty hides the feature. See [Action items as tasks](#action-items-as-tasks-in-other-apps). |
+| `SUITE_BOOKING_URL` | – | Internal base URL of Office Booking, for example `http://office-booking:8080`, to book meeting rooms for meetings. Needs single sign-on; empty hides the feature. See [Meeting rooms from Office Booking](#meeting-rooms-from-office-booking). |
 
 Administrators set the **organization name** shown on exported minutes under *Settings*.
 
@@ -209,7 +210,7 @@ Administrators set the **organization name** shown on exported minutes under *Se
 |---|:-:|:-:|:-:|
 | View meetings, decisions, action items, templates; export PDF/Markdown | ✓ | ✓ | ✓ |
 | Create, edit, duplicate and archive meetings; edit agendas, minutes, decisions | | ✓ | ✓ |
-| Create, update and complete action items; send them as tasks to other apps; manage templates | | ✓ | ✓ |
+| Create, update and complete action items; send them as tasks to other apps; book meeting rooms; manage templates | | ✓ | ✓ |
 | Delete meetings | | | ✓ |
 | Manage users and roles, set organization name | | | ✓ |
 
@@ -279,7 +280,7 @@ Then set `OIDC_ISSUER`, `OIDC_CLIENT_ID`, `OIDC_CLIENT_SECRET` and `PUBLIC_URL` 
 
 JSP-IT Business Suite moves everything this app holds to another installation, for example from a hosted suite to
 your own server: templates, meetings with their agenda, minutes, participants, decisions and action items, which
-action items were sent as tasks to which app, the organization name and the people they refer to. The suite's
+action items were sent as tasks to which app (with the tasks' status), the meetings' room bookings, the organization name and the people they refer to. The suite's
 dashboard exports the data of every app into one package and imports it into the apps of a new, empty installation;
 the records keep their ids, so links between the apps keep working, and the links to tasks in the other apps are
 moved to the new addresses. Demo data, passwords, sessions and tokens are not moved. People are matched by email
@@ -296,8 +297,13 @@ progress that the person may add tasks to. After the person picks one and confir
 with the action item's text (the title shortened to 160 characters, the full text in its details), deadline,
 responsible person (by email: the linked user's, or that of a participant with the same name) and a link back to
 the meeting. The action item then shows **Sent to Business Checklists** (or the other app's name) with a link to
-the task, also in the action item list. Sending again to the same app gives the same task, and the action item's
-own status stays independent: nothing is synchronized back.
+the task, also in the action item list. Sending again to the same app gives the same task.
+
+- **The task's status.** When an editor opens a meeting's action items or the action item list, the app asks the
+  other apps how the tasks are doing and shows it next to the link: **Not done yet**, **Done** with the date, or
+  **Cancelled**. When the task is done there, the action item becomes done too, once: a person who opens it again
+  here keeps it open. Each task is asked about at most once a minute, and only until it is done or cancelled. An app
+  whose version does not tell the status shows none, and an app that cannot be reached changes nothing.
 
 - **The person's own rights.** The app's server calls the other app with the signed-in person's own access token,
   and the other app applies the person's own role there. There are no service accounts or secrets shared between
@@ -307,13 +313,39 @@ own status stays independent: nothing is synchronized back.
   random token, which only the browser holds. They are never sent to the browser or logged, and they are deleted
   when the person signs out or the session ends. Before a call, an access token that expires within 30 seconds is
   refreshed at the provider with the app's client id and secret, once per session even for parallel calls. They
-  are kept only when `SUITE_TASK_URLS` is set.
+  are kept only when `SUITE_TASK_URLS` or `SUITE_BOOKING_URL` is set.
 - **Sign in again.** A session from before version 0.5.0, a password session, or a session whose refresh fails
   gets a "sign in again" note with a link in the dialog; nothing else on the page changes.
 - **Failures stay local.** Each call has a time limit of 5 seconds and the apps are asked in parallel. An app that
   is not reachable is named in a note; the others work as usual. Answers from the other apps are checked for their
   shape, their text is shown as plain text, and only `http` and `https` links are followed.
 - The Today feed and agenda of this app are unchanged. See the [API reference](docs/api.md#action-items-as-tasks-in-other-apps).
+
+### Meeting rooms from Office Booking
+
+With `SUITE_BOOKING_URL` set (the suite sets Office Booking) and single sign-on on, the details of a meeting have a
+**Meeting room** section. Editors and administrators choose **Book a room**: the dialog lists Office Booking's meeting
+rooms with whether each is free for the meeting's time, their seats, and Office Booking's reason when a room cannot
+be booked (already booked, closed, too small and so on). The person picks a free room and confirms. The meeting then
+shows the room in its header and its details, with a link to the booking in Office Booking, and Office Booking shows
+the meeting as the booking's source, with a link back.
+
+- **The meeting's time.** The room is booked for the meeting's start and end time on its date, in the server's time
+  zone (`TZ`), widened to Office Booking's 15-minute steps: 10:10–10:50 books 10:00–11:00. A meeting needs a start
+  and an end time first, and changes to the meeting must be saved before booking.
+- **The booking follows the meeting.** Changing the meeting's date, time or title changes the booking; cancelling the
+  meeting, or removing its time, cancels the booking. **Cancel the booking** cancels it without changing the meeting,
+  and deleting the meeting cancels it too.
+- **The person's own rights.** The booking is made with the signed-in person's own access token, so it is that
+  person's own booking in Office Booking, under its rules (opening hours, booking horizon, longest booking, capacity,
+  no overlaps) and with the person's rights there. Office Booking shows a booking only to the person who made it and
+  to its administrators, so when someone else changes the meeting, the page says who can bring the booking in step.
+- **Failures stay local.** Each call has a time limit of 5 seconds. When Office Booking cannot be reached or refuses a
+  change, the meeting keeps its change and the booking shows that it is out of step, with Office Booking's reason and
+  **Try again**. A booking that cannot be cancelled when its meeting is deleted is named, with its link, so that it
+  can be cancelled in Office Booking. Repeated requests never book twice (an idempotency key per meeting and booking).
+- **Moving.** The suite's export and import keep the booking with the meeting and move its link to Office Booking's
+  new address. See the [API reference](docs/api.md#meeting-rooms-from-office-booking).
 
 ## Architecture
 
@@ -356,7 +388,8 @@ meeting-minutes/
 ```
 
 **Data model:** `meetings` have `agenda_items`, `participants`, `decisions` and `action_items`. Decisions and
-action items can point to an agenda item; `action_item_tasks` records where an action item was sent as a task.
+action items can point to an agenda item; `action_item_tasks` records where an action item was sent as a task, and
+`meeting_bookings` a meeting's room booking in Office Booking.
 `templates` have `template_agenda_items`. `users` and `sessions` handle sign-in; `settings` holds the organization
 name. Whether an action item is overdue is computed from its deadline
 and the server's current date, not stored.
@@ -367,7 +400,7 @@ and the server's current date, not stored.
   signature, issuer, audience, expiry and nonce. The suite endpoints (summary, feed, agenda, demo data, export and
   import) accept only signed access tokens for the app's client. Users created by single sign-on have no usable
   password.
-- With `SUITE_TASK_URLS`, the person's provider tokens are kept with the session, encrypted (AES-256-GCM) with a key
+- With `SUITE_TASK_URLS` or `SUITE_BOOKING_URL`, the person's provider tokens are kept with the session, encrypted (AES-256-GCM) with a key
   derived from the session cookie's token, so a copy of the database alone does not reveal them. They never reach
   the browser or the logs and are deleted with the session.
 - Passwords are hashed with scrypt (N=2¹⁷, r=8, p=1) and a random salt; minimum length 10 characters.

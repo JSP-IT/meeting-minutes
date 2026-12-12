@@ -7,7 +7,7 @@ import { buildApp } from '../src/app.ts';
 import { loadConfig, type Config } from '../src/config.ts';
 import { openDatabase } from '../src/db/database.ts';
 import { sessionProviderTokens } from '../src/auth/sessions.ts';
-import { parseTargets, parseTask, shorten } from '../src/services/suite-tasks.ts';
+import { parseTargets, parseTask, parseTaskStatuses, shorten } from '../src/services/suite-tasks.ts';
 import { nameForUrl } from '../src/services/suite-calls.ts';
 import { Client, setupAdmin, userClient, type TestApp } from './helpers.ts';
 import { person, startProvider, type FakeProvider, type IssuedTokens } from './oidc-provider.ts';
@@ -264,7 +264,11 @@ describe('the person’s tokens', () => {
     expect(refresh[0]!.get('client_secret')).toBe('test-secret');
     expect(bearerOf(checklists.received.at(-1)!)).toBe('Bearer access-new');
     expect(bearerOf(onboarding.received.at(-1)!)).toBe('Bearer access-new');
-    expect(sessionProviderTokens(t.db, sessionToken)).toEqual({ accessToken: 'access-new', refreshToken: 'refresh-new', expiresAt: t.clock.now.getTime() + 300_000 });
+    // The OpenID Connect library counts expires_in in whole seconds of the real clock: one may pass in between.
+    const stored = sessionProviderTokens(t.db, sessionToken)!;
+    expect(stored).toMatchObject({ accessToken: 'access-new', refreshToken: 'refresh-new' });
+    expect(t.clock.now.getTime() + 300_000 - stored.expiresAt).toBeGreaterThanOrEqual(0);
+    expect(t.clock.now.getTime() + 300_000 - stored.expiresAt).toBeLessThanOrEqual(1000);
   });
 
   it('keeps the refresh token when the provider does not send a new one', async () => {
@@ -458,7 +462,7 @@ describe('sending an action item as a task', () => {
     expect(body.state).toBe('ok');
     expect(body.appName).toBe('Business Checklists');
     expect(body.action.sentTasks).toEqual([
-      { app: 'business-checklists', appName: 'Business Checklists', url: 'https://checklists.example.test/checklists/981', sentAt, sentBy: me.name },
+      { app: 'business-checklists', appName: 'Business Checklists', url: 'https://checklists.example.test/checklists/981', sentAt, sentBy: me.name, status: null, doneAt: null },
     ]);
 
     const post = checklists.received.find((r) => r.method === 'POST')!;
@@ -611,4 +615,161 @@ describe('older sessions', () => {
     expect((await client.get('/api/suite-tasks/targets')).json()).toEqual({ signIn: true, sources: [] });
   });
 
+});
+
+describe('the status of sent tasks', () => {
+  const statusPath = (...ids: string[]) => `/api/suite/tasks?${new URLSearchParams({ ids: ids.join(',') }).toString()}`;
+  const statusAnswer = (app: string, tasks: Record<string, unknown>[]): Answer => ({ status: 200, body: { contract: 1, app, tasks } });
+
+  /** An action item sent as a task to Business Checklists (`checklist-<n>`) and Employee Onboarding (`task:<n>`). */
+  async function sentAction(roles = ['editor']) {
+    const t = await makeSuiteApp();
+    const s = await signIn(t, roles);
+    checklists.answers.set('GET /api/suite/tasks/targets', { status: 200, body: checklistTargets });
+    onboarding.answers.set('GET /api/suite/tasks/targets', { status: 200, body: onboardingTargets });
+    const { action, meetingId } = await meetingWithAction(s.client);
+    checklists.answers.set('POST /api/suite/tasks', { status: 201, body: { contract: 1, app: 'business-checklists', task: { id: `checklist-${action.id}`, url: 'https://checklists.example.test/checklists/1' } } });
+    onboarding.answers.set('POST /api/suite/tasks', { status: 201, body: { contract: 1, app: 'employee-onboarding', task: { id: `task:${action.id}`, url: 'https://onboarding.example.test/plans/3' } } });
+    expect((await s.client.post(`/api/actions/${action.id}/suite-task`, { app: 'business-checklists', target: 'new' })).json()).toMatchObject({ state: 'ok' });
+    expect((await s.client.post(`/api/actions/${action.id}/suite-task`, { app: 'employee-onboarding', target: 'plan:3' })).json()).toMatchObject({ state: 'ok' });
+    for (const a of [checklists, onboarding]) a.received.length = 0;
+    return { t, ...s, action, meetingId };
+  }
+  type ActionView = { id: number; status: string; completedAt: string | null; sentTasks: { app: string; status: string | null; doneAt: string | null }[] };
+  const sentTasks = async (c: Client, id: number) => ((await c.get('/api/actions?status=all')).json() as ActionView[]).find((a) => a.id === id)!;
+
+  it('asks each app about its tasks with the person token, records the status and marks the action item done once', async () => {
+    const { t, client, issued, action } = await sentAction();
+    const doneAt = new Date(t.clock.now.getTime() - 3_600_000);
+    checklists.answers.set(`GET ${statusPath(`checklist-${action.id}`)}`, statusAnswer('business-checklists', [
+      // Times with an offset and fractions of a second are read as UTC; unknown fields are ignored.
+      { id: `checklist-${action.id}`, title: 'x', url: 'https://checklists.example.test/checklists/1', status: 'done', doneAt: doneAt.toISOString().replace('Z', '+00:00'), extra: true },
+    ]));
+    onboarding.answers.set(`GET ${statusPath(`task:${action.id}`)}`, statusAnswer('employee-onboarding', [{ id: `task:${action.id}`, status: 'open', doneAt: null }]));
+
+    const res = await client.post('/api/suite-tasks/status', { actionIds: [action.id] });
+    expect(res.json()).toEqual({ signIn: false, changed: 1 });
+    expect(checklists.received.map((r) => `${r.method} ${r.path}`)).toEqual([`GET ${statusPath(`checklist-${action.id}`)}`]);
+    expect(checklists.received[0]!.headers.authorization).toBe(`Bearer ${issued.accessToken}`);
+    const after = await sentTasks(client, action.id);
+    expect(after).toMatchObject({ status: 'done', completedAt: doneAt.toISOString() });
+    expect(after.sentTasks.map((s) => [s.app, s.status, s.doneAt])).toEqual([
+      ['business-checklists', 'done', doneAt.toISOString()],
+      ['employee-onboarding', 'open', null],
+    ]);
+
+    // The person opens the action item again: it stays open. A done task is never asked about again, and the open one
+    // not within a minute.
+    await client.patch(`/api/actions/${action.id}`, { status: 'open' });
+    for (const a of [checklists, onboarding]) a.received.length = 0;
+    expect((await client.post('/api/suite-tasks/status', { actionIds: [action.id] })).json()).toEqual({ signIn: false, changed: 0 });
+    expect([...checklists.received, ...onboarding.received]).toEqual([]);
+    t.clock.now = new Date(t.clock.now.getTime() + 61_000);
+    expect((await client.post('/api/suite-tasks/status', { actionIds: [action.id] })).json()).toEqual({ signIn: false, changed: 0 });
+    expect(checklists.received).toEqual([]);
+    expect(onboarding.received).toHaveLength(1);
+    expect((await sentTasks(client, action.id)).status).toBe('open');
+  });
+
+  it('marks the action item done when the second task is done too, with now for a time in the future', async () => {
+    const { t, client, action } = await sentAction();
+    onboarding.answers.set(`GET ${statusPath(`task:${action.id}`)}`, statusAnswer('employee-onboarding', [
+      { id: `task:${action.id}`, status: 'done', doneAt: new Date(t.clock.now.getTime() + 86_400_000).toISOString() },
+    ]));
+    checklists.answers.set(`GET ${statusPath(`checklist-${action.id}`)}`, statusAnswer('business-checklists', [{ id: `checklist-${action.id}`, status: 'cancelled', doneAt: null }]));
+    expect((await client.post('/api/suite-tasks/status', { actionIds: [action.id] })).json()).toEqual({ signIn: false, changed: 1 });
+    const after = await sentTasks(client, action.id);
+    expect(after).toMatchObject({ status: 'done', completedAt: t.clock.now.toISOString() });
+    expect(after.sentTasks.map((s) => s.status)).toEqual(['cancelled', 'done']);
+  });
+
+  it('keeps what it knew when an app is down, leaves a task out or answers in another shape, and asks again a minute later', async () => {
+    const { t, client, action } = await sentAction();
+    checklists.answers.set(`GET ${statusPath(`checklist-${action.id}`)}`, { status: 503 });
+    onboarding.answers.set(`GET ${statusPath(`task:${action.id}`)}`, statusAnswer('employee-onboarding', [{ id: 'task:other', status: 'done', doneAt: null }]));
+    expect((await client.post('/api/suite-tasks/status', { actionIds: [action.id] })).json()).toEqual({ signIn: false, changed: 0 });
+    expect((await sentTasks(client, action.id)).sentTasks.map((s) => s.status)).toEqual([null, null]);
+    expect(t.db.prepare('SELECT COUNT(*) AS n FROM action_item_tasks WHERE status_checked_at IS NOT NULL').get()).toEqual({ n: 2 });
+
+    t.clock.now = new Date(t.clock.now.getTime() + 61_000);
+    checklists.answers.set(`GET ${statusPath(`checklist-${action.id}`)}`, { status: 200, body: { contract: 1, app: 'other-app', tasks: [{ id: `checklist-${action.id}`, status: 'done' }] } });
+    onboarding.answers.set(`GET ${statusPath(`task:${action.id}`)}`, statusAnswer('employee-onboarding', [{ id: `task:${action.id}`, status: 'finished' }]));
+    expect((await client.post('/api/suite-tasks/status', { actionIds: [action.id] })).json()).toEqual({ signIn: false, changed: 0 });
+    expect(await sentTasks(client, action.id)).toMatchObject({ status: 'open' });
+
+    // An app without the status endpoint, or one that does not take the token.
+    t.clock.now = new Date(t.clock.now.getTime() + 61_000);
+    checklists.answers.set(`GET ${statusPath(`checklist-${action.id}`)}`, { status: 405 });
+    onboarding.answers.set(`GET ${statusPath(`task:${action.id}`)}`, { status: 401 });
+    expect((await client.post('/api/suite-tasks/status', { actionIds: [action.id] })).json()).toEqual({ signIn: true, changed: 0 });
+  });
+
+  it('asks in batches of 50 ids per app', async () => {
+    const t = await makeSuiteApp();
+    const { client } = await signIn(t);
+    checklists.answers.set('GET /api/suite/tasks/targets', { status: 200, body: checklistTargets });
+    onboarding.answers.set('GET /api/suite/tasks/targets', { status: 200, body: onboardingTargets });
+    await client.get('/api/suite-tasks/targets');
+    const { action, meetingId } = await meetingWithAction(client);
+    const ids = [action.id];
+    const insert = t.db.prepare("INSERT INTO action_item_tasks (action_item_id, app, app_name, task_id, sent_at) VALUES (?, 'business-checklists', 'Business Checklists', ?, '2026-12-08T10:00:00.000Z')");
+    insert.run(action.id, `checklist-${action.id}`);
+    for (let i = 0; i < 59; i++) {
+      const a = (await client.post(`/api/meetings/${meetingId}/actions`, { title: `Action ${i}` })).json() as { id: number };
+      insert.run(a.id, `checklist-${a.id}`);
+      ids.push(a.id);
+    }
+    for (const a of [checklists, onboarding]) a.received.length = 0;
+    expect((await client.post('/api/suite-tasks/status', { actionIds: ids })).json()).toEqual({ signIn: false, changed: 0 });
+    const asked = checklists.received.map((r) => new URL(r.path, 'http://x').searchParams.get('ids')!.split(','));
+    expect(asked.map((a) => a.length)).toEqual([50, 10]);
+    expect(onboarding.received).toEqual([]);
+  });
+
+  it('needs the editor role and valid input, and asks nobody without tasks', async () => {
+    const { t, client, action } = await sentAction();
+    expect((await client.post('/api/suite-tasks/status', { actionIds: ['x'] })).statusCode).toBe(400);
+    expect((await client.post('/api/suite-tasks/status', { actionIds: Array.from({ length: 501 }, (_, i) => i + 1) })).statusCode).toBe(400);
+    expect((await client.post('/api/suite-tasks/status', { actionIds: [] })).json()).toEqual({ signIn: false, changed: 0 });
+    expect((await client.post('/api/suite-tasks/status', { actionIds: [999999] })).json()).toEqual({ signIn: false, changed: 0 });
+    const viewer = await signIn(t, ['viewer']);
+    expect((await viewer.client.post('/api/suite-tasks/status', { actionIds: [action.id] })).statusCode).toBe(403);
+    expect([...checklists.received, ...onboarding.received]).toEqual([]);
+  });
+
+  it('forgets the status when the action item is sent again and gets a new task', async () => {
+    const { client, action } = await sentAction();
+    checklists.answers.set(`GET ${statusPath(`checklist-${action.id}`)}`, statusAnswer('business-checklists', [{ id: `checklist-${action.id}`, status: 'cancelled', doneAt: null }]));
+    onboarding.answers.set(`GET ${statusPath(`task:${action.id}`)}`, statusAnswer('employee-onboarding', []));
+    await client.post('/api/suite-tasks/status', { actionIds: [action.id] });
+    expect((await sentTasks(client, action.id)).sentTasks[0]!.status).toBe('cancelled');
+    checklists.answers.set('POST /api/suite/tasks', { status: 201, body: { contract: 1, app: 'business-checklists', task: { id: 'checklist-new', url: '' } } });
+    await client.post(`/api/actions/${action.id}/suite-task`, { app: 'business-checklists', target: 'new' });
+    expect((await sentTasks(client, action.id)).sentTasks[0]!.status).toBeNull();
+  });
+
+  it('reads only answers of the contract shape', () => {
+    expect(parseTaskStatuses({ contract: 1, app: 'a', tasks: 'x' }, 'a')).toBeNull();
+    expect(parseTaskStatuses({ contract: 1, app: 'b', tasks: [] }, 'a')).toBeNull();
+    const parsed = parseTaskStatuses(
+      {
+        contract: 1,
+        app: 'a',
+        tasks: [
+          { id: 't1', status: 'done', doneAt: '2026-12-14T15:20:00.5+02:00' },
+          { id: 't2', status: 'done', doneAt: 'yesterday' },
+          { id: 't3', status: 'open', doneAt: '2026-12-14T13:20:00Z' },
+          { id: 'bad id', status: 'open' },
+          { id: 't1', status: 'open' },
+          { id: 't4', status: 'paused' },
+        ],
+      },
+      'a',
+    )!;
+    expect([...parsed]).toEqual([
+      ['t1', { status: 'done', doneAt: '2026-12-14T13:20:00.500Z' }],
+      ['t2', { status: 'done', doneAt: null }],
+      ['t3', { status: 'open', doneAt: null }],
+    ]);
+  });
 });

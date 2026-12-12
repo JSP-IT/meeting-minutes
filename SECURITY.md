@@ -35,7 +35,7 @@ service through a single request.
   kept on the server and bound to the browser with a short-lived (10 minutes) `HttpOnly`, `SameSite=Lax` cookie;
   each state works once. ID tokens and access tokens are checked for their signature against the provider's key
   set, issuer, audience and expiry. Users created by single sign-on have no usable password.
-- **Calls to other suite apps (optional, `SUITE_TASK_URLS`):** the server calls other JSP-IT Business Suite apps
+- **Calls to other suite apps (optional, `SUITE_TASK_URLS`, `SUITE_BOOKING_URL`):** the server calls other JSP-IT Business Suite apps
   with the signed-in person's own access token, so the person's own role applies there. The access token, refresh
   token and expiry are kept with the session, encrypted with AES-256-GCM under a key derived from the session
   cookie's random token (the database holds only that token's hash), never sent to the browser or logged, and

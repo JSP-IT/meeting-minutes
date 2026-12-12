@@ -60,8 +60,24 @@ const n = (t: TestApp, sql: string) => (t.db.prepare(sql).get() as { n: number }
 const withoutTime = (d: Doc) => ({ ...d, exportedAt: undefined });
 const sendTask = (t: TestApp, actionId: number, app: string, url: string, by: number) =>
   t.db
-    .prepare('INSERT INTO action_item_tasks (action_item_id, app, app_name, task_id, task_url, sent_at, sent_by) VALUES (?, ?, ?, ?, ?, ?, ?)')
-    .run(actionId, app, app === 'business-checklists' ? 'Business Checklists' : 'Employee Onboarding', `${app}-${actionId}`, url, '2026-06-10T06:30:00.000Z', by);
+    .prepare(
+      `INSERT INTO action_item_tasks (action_item_id, app, app_name, task_id, task_url, sent_at, sent_by, task_status, task_done_at, status_checked_at, done_applied)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    )
+    .run(
+      actionId,
+      app,
+      app === 'business-checklists' ? 'Business Checklists' : 'Employee Onboarding',
+      `${app}-${actionId}`,
+      url,
+      '2026-06-10T06:30:00.000Z',
+      by,
+      // The checklist is done there; the onboarding task's status is not known yet.
+      app === 'business-checklists' ? 'done' : '',
+      app === 'business-checklists' ? '2026-06-10T07:00:00.000Z' : null,
+      app === 'business-checklists' ? '2026-06-10T07:05:00.000Z' : null,
+      app === 'business-checklists' ? 1 : 0,
+    );
 
 /** An app with varied own data of every kind, demo data, and real data that refers to demo data. */
 async function filledApp() {
@@ -163,7 +179,7 @@ describe('suite export and import', () => {
     const { t: source, ofDemo, demoAssigned, inDemoMeeting } = await filledApp();
     const doc = await exportOf(source);
 
-    expect(doc).toMatchObject({ contract: 1, app: CLIENT_ID, format: FORMAT, formatVersion: 1, appVersion: '0.6.0' });
+    expect(doc).toMatchObject({ contract: 1, app: CLIENT_ID, format: FORMAT, formatVersion: 1, appVersion: '0.7.0' });
     expect(Date.parse(doc.exportedAt)).toBe(source.clock.now.getTime());
     expect(doc.counts).toEqual({ templates: 1, meetings: 3, decisions: 2, actionItems: 3 });
     expect(doc.data.settings).toEqual({ organizationName: ADMIN.organizationName });
@@ -180,8 +196,8 @@ describe('suite export and import', () => {
     expect(actions.find((a) => a.id === demoAssigned)).toMatchObject({ assignee: null, assigneeName: 'Maija Virtanen' });
     expect(actions.some((a) => a.id === inDemoMeeting)).toBe(false);
     expect(doc.data.actionItemTasks).toEqual([
-      { actionItemId: actions[0]!.id, app: 'business-checklists', appName: 'Business Checklists', taskId: `business-checklists-${actions[0]!.id}`, taskUrl: 'https://checklists.old.example/checklists/981', sentAt: '2026-06-10T06:30:00.000Z', sentBy: 'u1' },
-      { actionItemId: actions[0]!.id, app: 'employee-onboarding', appName: 'Employee Onboarding', taskId: `employee-onboarding-${actions[0]!.id}`, taskUrl: 'https://onboarding.old.example/plans/4', sentAt: '2026-06-10T06:30:00.000Z', sentBy: 'u2' },
+      { actionItemId: actions[0]!.id, app: 'business-checklists', appName: 'Business Checklists', taskId: `business-checklists-${actions[0]!.id}`, taskUrl: 'https://checklists.old.example/checklists/981', sentAt: '2026-06-10T06:30:00.000Z', sentBy: 'u1', taskStatus: 'done', taskDoneAt: '2026-06-10T07:00:00.000Z' },
+      { actionItemId: actions[0]!.id, app: 'employee-onboarding', appName: 'Employee Onboarding', taskId: `employee-onboarding-${actions[0]!.id}`, taskUrl: 'https://onboarding.old.example/plans/4', sentAt: '2026-06-10T06:30:00.000Z', sentBy: 'u2', taskStatus: '', taskDoneAt: null },
     ]);
     expect((doc.data.participants as { user: string | null }[]).map((p) => p.user)).toEqual(['u2', 'u3', null]);
     expect(meetings.filter((m) => m.archivedAt !== null)).toHaveLength(1);
@@ -303,6 +319,7 @@ describe('suite export and import', () => {
       ['times in the wrong order', (d) => ((d.data.meetings![0] as { endTime: string }).endTime = '08:00'), /meetings\.0\.endTime/],
       ['an agenda item of another meeting', (d) => ((d.data.decisions![1] as { agendaItemId: number }).agendaItemId = (d.data.agendaItems![0] as { id: number }).id + 1000), /decisions\.1\.agendaItemId/],
       ['a task address that is not http', (d) => ((d.data.actionItemTasks![0] as { taskUrl: string }).taskUrl = 'javascript:alert(1)'), /actionItemTasks\.0\.taskUrl/],
+      ['an unknown task status', (d) => ((d.data.actionItemTasks![0] as { taskStatus: string }).taskStatus = 'lost'), /actionItemTasks\.0\.taskStatus/],
       ['a missing table', (d) => delete (d.data as Record<string, unknown>).actionItemTasks, /data\.actionItemTasks/],
     ];
     for (const [what, change, detail] of broken) {

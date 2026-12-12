@@ -30,6 +30,11 @@ export interface Config {
    * (`SUITE_TASK_URLS`). Empty when not set or when single sign-on is off: the feature is then hidden.
    */
   suiteTaskUrls: string[];
+  /**
+   * Internal base URL (without a trailing slash) of Office Booking, which books meeting rooms (`SUITE_BOOKING_URL`).
+   * Null when not set or when single sign-on is off: the feature is then hidden.
+   */
+  suiteBookingUrl: string | null;
 }
 
 export interface OidcConfig {
@@ -103,7 +108,7 @@ function baseUrls(name: string, value: string | undefined, errors: string[]): st
 }
 
 /** Single sign-on settings of the JSP-IT Business Suite integration contract (version 1). */
-function loadSso(env: NodeJS.ProcessEnv): Pick<Config, 'publicUrl' | 'oidc' | 'localLogin' | 'suiteUrl' | 'suiteTaskUrls'> {
+function loadSso(env: NodeJS.ProcessEnv): Pick<Config, 'publicUrl' | 'oidc' | 'localLogin' | 'suiteUrl' | 'suiteTaskUrls' | 'suiteBookingUrl'> {
   const errors: string[] = [];
   const publicUrl = baseUrl('PUBLIC_URL', env.PUBLIC_URL, errors);
   const suiteUrl = baseUrl('SUITE_URL', env.SUITE_URL, errors);
@@ -111,6 +116,7 @@ function loadSso(env: NodeJS.ProcessEnv): Pick<Config, 'publicUrl' | 'oidc' | 'l
   const clientSecret = secret(env, 'OIDC_CLIENT_SECRET', errors);
   const localLogin = bool(env.AUTH_LOCAL_LOGIN, true);
   const suiteTaskUrls = baseUrls('SUITE_TASK_URLS', env.SUITE_TASK_URLS, errors);
+  const suiteBookingUrl = baseUrl('SUITE_BOOKING_URL', env.SUITE_BOOKING_URL, errors);
   let oidc: OidcConfig | null = null;
   if (issuer) {
     if (!publicUrl) errors.push('PUBLIC_URL is required with OIDC_ISSUER: the sign-in redirect address is built from it');
@@ -128,7 +134,14 @@ function loadSso(env: NodeJS.ProcessEnv): Pick<Config, 'publicUrl' | 'oidc' | 'l
   }
   if (errors.length) throw new Error(`Invalid configuration: ${errors.join('; ')}`);
   // Calls to other apps use the person's own access token, so they need single sign-on.
-  return { publicUrl, oidc, localLogin: localLogin || !oidc, suiteUrl, suiteTaskUrls: oidc ? suiteTaskUrls : [] };
+  return {
+    publicUrl,
+    oidc,
+    localLogin: localLogin || !oidc,
+    suiteUrl,
+    suiteTaskUrls: oidc ? suiteTaskUrls : [],
+    suiteBookingUrl: oidc ? suiteBookingUrl : null,
+  };
 }
 
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {

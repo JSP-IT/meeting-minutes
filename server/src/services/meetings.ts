@@ -85,6 +85,32 @@ export interface SentTask {
   sentAt: string;
   /** Name of the user who sent it, or null if the user has been deleted. */
   sentBy: string | null;
+  /** The task's status in the other app, as it last told it; null when unknown (not asked yet, or not offered). */
+  status: 'open' | 'done' | 'cancelled' | null;
+  /** When the task was done there (ISO time in UTC), with status `done`. */
+  doneAt: string | null;
+}
+/**
+ * The meeting room booked from Office Booking (JSP-IT Business Suite). `sync` is `update` or `cancel` when a change of
+ * the meeting has not reached Office Booking yet, with the reason in `syncError` (`sign_in`, `forbidden`, `not_owner`,
+ * `not_bookable`, `unavailable`, ...) and Office Booking's own words in `syncMessage`.
+ */
+export interface RoomBooking {
+  resourceName: string;
+  location: string;
+  /** RFC 3339 times as Office Booking answered. */
+  start: string;
+  end: string;
+  /** The booking in Office Booking, or '' when it gave no http(s) link. */
+  url: string;
+  status: 'active' | 'cancelled';
+  sync: 'ok' | 'update' | 'cancel';
+  syncError: string;
+  syncMessage: string;
+  bookedAt: string;
+  /** Name of the user who booked it, or null if the user has been deleted. */
+  bookedBy: string | null;
+  bookedByUserId: number | null;
 }
 export interface MeetingDetail extends Omit<MeetingSummary, 'openActions' | 'decisionCount'> {
   description: string;
@@ -96,6 +122,8 @@ export interface MeetingDetail extends Omit<MeetingSummary, 'openActions' | 'dec
   participants: Participant[];
   decisions: Decision[];
   actions: ActionItem[];
+  /** The meeting room booked for the meeting, or null; a cancelled booking that is in step is null too. */
+  roomBooking: RoomBooking | null;
 }
 
 interface MeetingRow {
@@ -337,6 +365,46 @@ export class MeetingService {
       participants,
       decisions,
       actions,
+      roomBooking: this.roomBooking(id),
+    };
+  }
+
+  /** The meeting's room booking for the meeting page; null when there is none or it is cancelled and in step. */
+  roomBooking(meetingId: number): RoomBooking | null {
+    const b = this.db
+      .prepare(
+        `SELECT b.*, u.name AS booked_by_name FROM meeting_bookings b LEFT JOIN users u ON u.id = b.booked_by WHERE b.meeting_id = ?`,
+      )
+      .get(meetingId) as
+      | {
+          resource_name: string;
+          resource_location: string;
+          start_at: string;
+          end_at: string;
+          booking_url: string;
+          status: RoomBooking['status'];
+          sync: RoomBooking['sync'];
+          sync_error: string;
+          sync_message: string;
+          booked_at: string;
+          booked_by: number | null;
+          booked_by_name: string | null;
+        }
+      | undefined;
+    if (!b || (b.status === 'cancelled' && b.sync === 'ok')) return null;
+    return {
+      resourceName: b.resource_name,
+      location: b.resource_location,
+      start: b.start_at,
+      end: b.end_at,
+      url: b.booking_url,
+      status: b.status,
+      sync: b.sync,
+      syncError: b.sync_error,
+      syncMessage: b.sync_message,
+      bookedAt: b.booked_at,
+      bookedBy: b.booked_by_name ?? null,
+      bookedByUserId: b.booked_by,
     };
   }
 
@@ -621,13 +689,21 @@ export class MeetingService {
     const byId = new Map(actions.map((a) => [a.id, a]));
     const rows = this.db
       .prepare(
-        `SELECT t.action_item_id AS actionId, t.app, t.app_name AS appName, t.task_url AS url, t.sent_at AS sentAt, u.name AS sentBy
+        `SELECT t.action_item_id AS actionId, t.app, t.app_name AS appName, t.task_url AS url, t.sent_at AS sentAt, u.name AS sentBy,
+                t.task_status AS status, t.task_done_at AS doneAt
            FROM action_item_tasks t LEFT JOIN users u ON u.id = t.sent_by
           WHERE t.action_item_id IN (SELECT value FROM json_each(?))
           ORDER BY t.sent_at, t.app`,
       )
-      .all(JSON.stringify([...byId.keys()])) as unknown as (SentTask & { actionId: number })[];
-    for (const { actionId, ...task } of rows) byId.get(actionId)?.sentTasks.push({ ...task, sentBy: task.sentBy ?? null });
+      .all(JSON.stringify([...byId.keys()])) as unknown as (Omit<SentTask, 'status'> & { actionId: number; status: SentTask['status'] | '' })[];
+    for (const { actionId, ...task } of rows) {
+      byId.get(actionId)?.sentTasks.push({
+        ...task,
+        sentBy: task.sentBy ?? null,
+        status: task.status || null,
+        doneAt: task.status === 'done' ? (task.doneAt ?? null) : null,
+      });
+    }
     return actions;
   }
 
@@ -697,6 +773,24 @@ export class MeetingService {
         );
       this.touch(cur.meetingId);
       return this.getAction(id);
+    });
+  }
+
+  /**
+   * Marks the action item done because its task in another app was done at `completedAt` (an ISO time, not after
+   * now). An action item that is done already is left as it is. Returns whether it changed.
+   */
+  completeFromTask(id: number, completedAt: string): boolean {
+    return transaction(this.db, () => {
+      const row = this.db.prepare('SELECT meeting_id AS meetingId, status FROM action_items WHERE id = ?').get(id) as
+        | { meetingId: number; status: ActionItem['status'] }
+        | undefined;
+      if (!row || row.status === 'done') return false;
+      this.db
+        .prepare("UPDATE action_items SET status = 'done', completed_at = ?, updated_at = ? WHERE id = ?")
+        .run(completedAt, this.now().toISOString(), id);
+      this.touch(row.meetingId);
+      return true;
     });
   }
 

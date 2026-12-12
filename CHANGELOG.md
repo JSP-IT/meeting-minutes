@@ -6,6 +6,27 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+## [0.7.0] - 2026-12-12
+
+### Added
+
+- **Book a meeting room**: with `SUITE_BOOKING_URL` and single sign-on, editors book a room from Office Booking for
+  the meeting's time (widened to Office Booking's 15-minute steps), choosing from the rooms with whether each is
+  free and why not. The booking is the person's own in Office Booking, made with their own access token under its
+  rules. The meeting shows the room in its header and details with a link to the booking, and Office Booking links
+  back to the meeting.
+- The room booking follows the meeting: a new date, time or title changes it, and cancelling the meeting, removing
+  its time or deleting it cancels it. When Office Booking cannot be reached or refuses, the meeting keeps its change
+  and the booking shows that it is out of step, with the reason and Try again. Repeated requests never book twice.
+- **Status of sent tasks**: an action item sent as a task shows the task's status in the other app (not done yet,
+  done with the date, cancelled) next to its link, from the app's `GET /api/suite/tasks?ids=`. When the task is
+  done there, the action item becomes done too, once. Editors' pages ask at most once a minute per task, and only
+  until it is done or cancelled.
+- `GET`/`POST /api/meetings/:id/room-booking...` and `POST /api/suite-tasks/status` for the web client; `suiteBooking`
+  in `/api/auth/status`; `roomBooking` on a meeting and `status` and `doneAt` on its sent tasks.
+- The suite export and import keep the room bookings (`meetingBookings`, with `bookingUrl` rewritten by `urlRewrites`)
+  and the status of sent tasks. Documents from version 0.6.0 import as before.
+
 ## [0.6.0] - 2026-12-08
 
 ### Added
@@ -121,7 +142,8 @@ First release.
 - Unit, integration and component tests; GitHub Actions CI with lint, type check, tests, build, license check,
   dependency audit and Docker smoke test; tag-triggered release workflow.
 
-[Unreleased]: https://github.com/JSP-IT/meeting-minutes/compare/v0.6.0...HEAD
+[Unreleased]: https://github.com/JSP-IT/meeting-minutes/compare/v0.7.0...HEAD
+[0.7.0]: https://github.com/JSP-IT/meeting-minutes/compare/v0.6.0...v0.7.0
 [0.6.0]: https://github.com/JSP-IT/meeting-minutes/compare/v0.5.0...v0.6.0
 [0.5.0]: https://github.com/JSP-IT/meeting-minutes/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/JSP-IT/meeting-minutes/compare/v0.3.0...v0.4.0

@@ -18,6 +18,8 @@ import { registerSsoRoutes } from './routes/sso.ts';
 import { registerSuiteTaskRoutes } from './routes/suite-tasks.ts';
 import { SuiteCalls } from './services/suite-calls.ts';
 import { SuiteTasks } from './services/suite-tasks.ts';
+import { SuiteBookings } from './services/suite-bookings.ts';
+import { registerSuiteBookingRoutes } from './routes/suite-bookings.ts';
 
 export interface AppDeps {
   config: Config;
@@ -46,7 +48,8 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
   const oidc = config.oidc ? new OidcClient(config.oidc) : null;
   const meetings = new MeetingService(db, now, () => localDate(now()));
   // Calling other JSP-IT Business Suite apps needs single sign-on (the person's own token) and the setting.
-  const suiteCalls = oidc && config.suiteTaskUrls.length > 0 ? new SuiteCalls({ db, oidc, now, fetch: deps.fetch }) : null;
+  const suiteCalls =
+    oidc && (config.suiteTaskUrls.length > 0 || config.suiteBookingUrl) ? new SuiteCalls({ db, oidc, now, fetch: deps.fetch }) : null;
   const ctx: AppContext = {
     config,
     db,
@@ -58,9 +61,14 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
     oidc,
     pendingLogins: new PendingLogins(),
     suiteCalls,
-    suiteTasks: suiteCalls
-      ? new SuiteTasks({ db, meetings, calls: suiteCalls, urls: config.suiteTaskUrls, publicUrl: config.publicUrl ?? '', now })
-      : null,
+    suiteTasks:
+      suiteCalls && config.suiteTaskUrls.length > 0
+        ? new SuiteTasks({ db, meetings, calls: suiteCalls, urls: config.suiteTaskUrls, publicUrl: config.publicUrl ?? '', now })
+        : null,
+    suiteBookings:
+      suiteCalls && config.suiteBookingUrl
+        ? new SuiteBookings({ db, meetings, calls: suiteCalls, url: config.suiteBookingUrl, publicUrl: config.publicUrl ?? '', now })
+        : null,
   };
 
   const app = Fastify({
@@ -123,6 +131,7 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
   await registerAdminRoutes(app, ctx);
   await registerSsoRoutes(app, ctx);
   await registerSuiteTaskRoutes(app, ctx);
+  await registerSuiteBookingRoutes(app, ctx);
 
   app.all('/api/*', async () => {
     throw new HttpError(404, 'Not found', 'not_found');
