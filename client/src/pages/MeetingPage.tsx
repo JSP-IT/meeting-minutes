@@ -1,6 +1,6 @@
 import { useEffect, useId, useMemo, useRef, useState, type FormEvent, type KeyboardEvent, type ReactNode } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
-import { Archive, ArchiveRestore, ArrowDown, ArrowUp, Copy, FileDown, MapPin, Plus, Send, Trash2, Clock, CalendarDays } from 'lucide-react';
+import { Archive, ArchiveRestore, ArrowDown, ArrowUp, Copy, FileDown, MapPin, Plus, Send, Trash2, Clock, CalendarDays, CalendarPlus } from 'lucide-react';
 import { api, fieldErrors } from '../api/client.ts';
 import type { ActionItem, ActionStatus, AgendaItem, Attendance, Decision, DirectoryUser, Locale, MeetingDetail, Participant } from '../api/types.ts';
 import { useAuth } from '../auth.tsx';
@@ -22,6 +22,7 @@ import {
 } from '../components/ui.tsx';
 import { SendTaskDialog, SentTasks, useTaskStatusRefresh } from '../components/SuiteTasks.tsx';
 import { RoomBookingSection, RoomFact } from '../components/RoomBooking.tsx';
+import { AgendaFromAppsDialog, AgendaSourceLine } from '../components/AgendaFromApps.tsx';
 
 type TabKey = 'details' | 'agenda' | 'participants' | 'decisions' | 'actions';
 const TABS: { key: TabKey; label: MessageKey }[] = [
@@ -201,10 +202,22 @@ function DetailsTab({ meeting, onSaved, onDirty, readOnly }: TabProps) {
 
 function AgendaTab({ meeting, onSaved, onDirty, readOnly }: TabProps) {
   const { t } = useI18n();
+  const { status: auth } = useAuth();
   const source = useMemo<AgendaItem[]>(() => meeting.agenda.map((a) => ({ ...a })), [meeting.agenda]);
   const { draft, setDraft, dirty, reset } = useDraft(source, onDirty);
   const save = useSave(onSaved);
   const total = draft.reduce((s, a) => s + (a.durationMinutes ?? 0), 0);
+  // "Add from other apps": topics from the other JSP-IT Business Suite apps' upcoming items, for people who may edit.
+  // They are added to the saved agenda, so the button waits for unsaved changes to be saved.
+  const canPick = !readOnly && !!auth?.suiteAgenda;
+  const [picking, setPicking] = useState(false);
+  const [pickNotice, setPickNotice] = useState('');
+  const pickButton = useRef<HTMLButtonElement>(null);
+  const hintId = useId();
+  const closePicker = () => {
+    setPicking(false);
+    pickButton.current?.focus();
+  };
 
   const update = (i: number, patch: Partial<AgendaItem>) => setDraft((d) => d.map((a, j) => (j === i ? { ...a, ...patch } : a)));
   const submit = (e: FormEvent) => {
@@ -217,6 +230,7 @@ function AgendaTab({ meeting, onSaved, onDirty, readOnly }: TabProps) {
 
   return (
     <form onSubmit={submit} noValidate>
+      {pickNotice && <Notice kind="success">{pickNotice}</Notice>}
       <fieldset disabled={readOnly} className="plain-fieldset">
         {draft.length === 0 && <EmptyState>{t('meeting.agendaEmpty')}</EmptyState>}
         <ol className="editor-list">
@@ -252,6 +266,7 @@ function AgendaTab({ meeting, onSaved, onDirty, readOnly }: TabProps) {
                   <Field label={t('meeting.agenda.notes')} optional>
                     {(p) => <textarea {...p} rows={3} value={a.notes} onChange={(e) => update(i, { notes: e.target.value })} />}
                   </Field>
+                  {a.source && <AgendaSourceLine source={a.source} />}
                 </div>
                 {!readOnly && (
                   <RowTools
@@ -268,18 +283,51 @@ function AgendaTab({ meeting, onSaved, onDirty, readOnly }: TabProps) {
         </ol>
         <div className="list-footer">
           {!readOnly && (
-            <button
-              type="button"
-              className="button"
-              onClick={() => setDraft((d) => [...d, { title: '', presenter: '', durationMinutes: null, notes: '' }])}
-            >
-              <Plus size={16} aria-hidden="true" /> {t('meeting.agendaAdd')}
-            </button>
+            <div className="row-tools">
+              <button
+                type="button"
+                className="button"
+                onClick={() => setDraft((d) => [...d, { title: '', presenter: '', durationMinutes: null, notes: '' }])}
+              >
+                <Plus size={16} aria-hidden="true" /> {t('meeting.agendaAdd')}
+              </button>
+              {canPick && (
+                <button
+                  type="button"
+                  className="button"
+                  ref={pickButton}
+                  disabled={dirty}
+                  aria-describedby={dirty ? hintId : undefined}
+                  onClick={() => {
+                    setPickNotice('');
+                    setPicking(true);
+                  }}
+                >
+                  <CalendarPlus size={16} aria-hidden="true" /> {t('agendaFrom.add')}
+                </button>
+              )}
+            </div>
           )}
           {total > 0 && <span className="muted">{t('meeting.agenda.total', { n: total })}</span>}
+          {canPick && dirty && (
+            <p id={hintId} className="field__hint agenda-footer-hint">
+              {t('agendaFrom.saveFirst')}
+            </p>
+          )}
         </div>
       </fieldset>
       {!readOnly && <SaveBar dirty={dirty} busy={save.busy} flash={save.flash} error={save.error} />}
+      {picking && (
+        <AgendaFromAppsDialog
+          meeting={meeting}
+          onClose={closePicker}
+          onChanged={onSaved}
+          onDone={(message) => {
+            closePicker();
+            setPickNotice(message);
+          }}
+        />
+      )}
     </form>
   );
 }

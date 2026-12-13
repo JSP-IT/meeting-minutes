@@ -43,6 +43,15 @@ export interface AgendaItem {
   presenter: string;
   durationMinutes: number | null;
   notes: string;
+  /** The item of another JSP-IT Business Suite app this topic was added from, or null for a topic added by hand. */
+  source: AgendaSource | null;
+}
+/** Where an agenda topic came from: an item in another app's agenda. `url` is '' when the app gave no usable link. */
+export interface AgendaSource {
+  app: string;
+  appName: string;
+  itemId: string;
+  url: string;
 }
 export interface Participant {
   id: number;
@@ -313,6 +322,10 @@ export class MeetingService {
         presenter: string;
         duration_minutes: number | null;
         notes: string;
+        source_app: string;
+        source_app_name: string;
+        source_item_id: string;
+        source_url: string;
       }[]
     ).map((a) => ({
       id: a.id,
@@ -321,6 +334,7 @@ export class MeetingService {
       presenter: a.presenter,
       durationMinutes: a.duration_minutes,
       notes: a.notes,
+      source: a.source_app ? { app: a.source_app, appName: a.source_app_name, itemId: a.source_item_id, url: a.source_url } : null,
     }));
     const participants = (
       this.db.prepare('SELECT * FROM participants WHERE meeting_id = ? ORDER BY position, id').all(id) as {
@@ -504,10 +518,14 @@ export class MeetingService {
           ts,
         );
       const newId = Number(res.lastInsertRowid);
+      // A topic from another app keeps its source in the copy, so the same item is not added to the copy twice.
       const insA = this.db.prepare(
-        'INSERT INTO agenda_items (meeting_id, position, title, presenter, duration_minutes) VALUES (?, ?, ?, ?, ?)',
+        `INSERT INTO agenda_items (meeting_id, position, title, presenter, duration_minutes, source_app, source_app_name,
+           source_item_id, source_url) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       );
-      src.agenda.forEach((a, i) => insA.run(newId, i, a.title, a.presenter, a.durationMinutes));
+      src.agenda.forEach((a, i) =>
+        insA.run(newId, i, a.title, a.presenter, a.durationMinutes, a.source?.app ?? '', a.source?.appName ?? '', a.source?.itemId ?? '', a.source?.url ?? ''),
+      );
       const insP = this.db.prepare(
         `INSERT INTO participants (meeting_id, position, name, email, role, attendance, user_id)
          VALUES (?, ?, ?, ?, ?, 'invited', ?)`,
@@ -591,6 +609,40 @@ export class MeetingService {
       (a, pos) => upd.run(pos, a.title, a.presenter, a.durationMinutes, a.notes, a.id),
     );
     return this.get(meetingId);
+  }
+
+  /** The `app` + newline + `itemId` keys of the meeting's topics that came from other apps. */
+  agendaSourceKeys(meetingId: number): Set<string> {
+    const rows = this.db
+      .prepare("SELECT source_app AS app, source_item_id AS itemId FROM agenda_items WHERE meeting_id = ? AND source_app <> ''")
+      .all(meetingId) as { app: string; itemId: string }[];
+    return new Set(rows.map((r) => `${r.app}\n${r.itemId}`));
+  }
+
+  /**
+   * Adds topics from other apps' agendas at the end of the meeting's agenda, in the order given. An item the meeting
+   * already has (the same app and item id) is not added again. Returns, for each topic, whether it was added.
+   */
+  addSourcedTopics(meetingId: number, topics: { title: string; source: AgendaSource }[]): boolean[] {
+    return transaction(this.db, () => {
+      if (!this.db.prepare('SELECT 1 FROM meetings WHERE id = ?').get(meetingId)) throw new NotFoundError('Meeting');
+      const have = this.agendaSourceKeys(meetingId);
+      let position = (this.db.prepare('SELECT COALESCE(MAX(position) + 1, 0) AS n FROM agenda_items WHERE meeting_id = ?').get(meetingId) as { n: number }).n;
+      const ins = this.db.prepare(
+        `INSERT INTO agenda_items (meeting_id, position, title, source_app, source_app_name, source_item_id, source_url)
+         VALUES (?, ?, ?, ?, ?, ?, ?)`,
+      );
+      const added = topics.map(({ title, source }) => {
+        const key = `${source.app}\n${source.itemId}`;
+        if (have.has(key)) return false;
+        have.add(key);
+        ins.run(meetingId, position, title, source.app, source.appName, source.itemId, source.url);
+        position += 1;
+        return true;
+      });
+      if (added.some(Boolean)) this.touch(meetingId);
+      return added;
+    });
   }
 
   setParticipants(meetingId: number, items: z.output<typeof participantsBody>['items']): MeetingDetail {

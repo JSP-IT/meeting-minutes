@@ -15,7 +15,7 @@ Everything runs on your own server with a single SQLite file. No external AI ser
 
 ![Dashboard with upcoming meetings, open and overdue action items and recent decisions](docs/screenshots/dashboard.png)
 
-> **Status: v0.8.0.** Tells the suite dashboard's notification bell about the person's action items that are due soon or late and about tasks done in other apps, and shows the suite's bell and the administrators' messages in the app. Version 0.7.0 added booking a meeting room from Office Booking for a meeting and following the status of action items sent as tasks to other apps, 0.6.0 moving with all its data to another [JSP-IT Business Suite](https://github.com/JSP-IT/jsp-business-suite) installation, 0.5.0 sending action items as tasks to Business Checklists and Employee Onboarding, 0.4.0 removable demo data and the person's agenda over a range of days, 0.3.0 the suite dashboard's feed, and 0.2.0 single sign-on (OpenID Connect) and the suite integration. See the [changelog](CHANGELOG.md).
+> **Status: v0.9.0.** Adds agenda topics from the other suite apps' upcoming items: contract deadlines, document renewals, loans, handover follow-ups, checklist deadlines and bookings. Version 0.8.0 told the suite dashboard's notification bell about the person's action items that are due soon or late and about tasks done in other apps, and showed the suite's bell and the administrators' messages in the app, 0.7.0 added booking a meeting room from Office Booking for a meeting and following the status of action items sent as tasks to other apps, 0.6.0 moving with all its data to another [JSP-IT Business Suite](https://github.com/JSP-IT/jsp-business-suite) installation, 0.5.0 sending action items as tasks to Business Checklists and Employee Onboarding, 0.4.0 removable demo data and the person's agenda over a range of days, 0.3.0 the suite dashboard's feed, and 0.2.0 single sign-on (OpenID Connect) and the suite integration. See the [changelog](CHANGELOG.md).
 
 ## Contents
 
@@ -57,8 +57,8 @@ Everything runs on your own server with a single SQLite file. No external AI ser
   input validation on every endpoint. See [Security](#security).
 - **Single sign-on**: optional sign-in through an OpenID Connect provider such as Keycloak, and a summary, the
   day's meetings and action items, the person's agenda, removable demo data, action items as tasks in other apps
-  with their status, meeting rooms from Office Booking, the suite's notification bell and administrators' messages,
-  and moving to another installation for the [JSP-IT Business Suite](https://github.com/JSP-IT/jsp-business-suite). See
+  with their status, meeting rooms from Office Booking, agenda topics from the other apps' upcoming items, the
+  suite's notification bell and administrators' messages, and moving to another installation for the [JSP-IT Business Suite](https://github.com/JSP-IT/jsp-business-suite). See
   [Single sign-on and JSP-IT Business Suite](#single-sign-on-and-jsp-it-business-suite).
 
 ## Screenshots
@@ -200,6 +200,7 @@ All settings are environment variables; see [.env.example](.env.example).
 | `SUITE_INTERNAL_URL` | `SUITE_URL` | The dashboard's address for calls from this server (the suite bar), for example `http://portal:8080` inside the suite's network. |
 | `SUITE_TASK_URLS` | – | Internal base URLs of the JSP-IT Business Suite apps that take action items as tasks, comma separated, for example `http://business-checklists:3000,http://employee-onboarding:8000`. Needs single sign-on; empty hides the feature. See [Action items as tasks](#action-items-as-tasks-in-other-apps). |
 | `SUITE_BOOKING_URL` | – | Internal base URL of Office Booking, for example `http://office-booking:8080`, to book meeting rooms for meetings. Needs single sign-on; empty hides the feature. See [Meeting rooms from Office Booking](#meeting-rooms-from-office-booking). |
+| `SUITE_AGENDA_URLS` | – | Internal base URLs of the JSP-IT Business Suite apps whose upcoming items can become agenda topics, comma separated, for example `http://contracts:8080,http://documents:8080`. This app itself is left out of the list. Needs single sign-on; empty hides the feature. See [Agenda topics from other apps](#agenda-topics-from-other-apps). |
 
 Administrators set the **organization name** shown on exported minutes under *Settings*.
 
@@ -212,7 +213,7 @@ Administrators set the **organization name** shown on exported minutes under *Se
 |---|:-:|:-:|:-:|
 | View meetings, decisions, action items, templates; export PDF/Markdown | ✓ | ✓ | ✓ |
 | Create, edit, duplicate and archive meetings; edit agendas, minutes, decisions | | ✓ | ✓ |
-| Create, update and complete action items; send them as tasks to other apps; book meeting rooms; manage templates | | ✓ | ✓ |
+| Create, update and complete action items; send them as tasks to other apps; book meeting rooms; add agenda topics from other apps; manage templates | | ✓ | ✓ |
 | Delete meetings | | | ✓ |
 | Manage users and roles, set organization name | | | ✓ |
 
@@ -313,7 +314,7 @@ banners at the top of the page, each with **Dismiss**. A dismissed message is go
 
 JSP-IT Business Suite moves everything this app holds to another installation, for example from a hosted suite to
 your own server: templates, meetings with their agenda, minutes, participants, decisions and action items, which
-action items were sent as tasks to which app (with the tasks' status), the meetings' room bookings, the organization name and the people they refer to. The suite's
+action items were sent as tasks to which app (with the tasks' status), the meetings' room bookings, which agenda topics came from which app's item (with the link), the organization name and the people they refer to. The suite's
 dashboard exports the data of every app into one package and imports it into the apps of a new, empty installation;
 the records keep their ids, so links between the apps keep working, and the links to tasks in the other apps are
 moved to the new addresses. Demo data, passwords, sessions and tokens are not moved. People are matched by email
@@ -346,7 +347,7 @@ the task, also in the action item list. Sending again to the same app gives the 
   random token, which only the browser holds. They are never sent to the browser or logged, and they are deleted
   when the person signs out or the session ends. Before a call, an access token that expires within 30 seconds is
   refreshed at the provider with the app's client id and secret, once per session even for parallel calls. They
-  are kept only when `SUITE_TASK_URLS`, `SUITE_BOOKING_URL` or `SUITE_URL` is set.
+  are kept only when `SUITE_TASK_URLS`, `SUITE_BOOKING_URL`, `SUITE_AGENDA_URLS` or `SUITE_URL` is set.
 - **Sign in again.** A session from before version 0.5.0, a password session, or a session whose refresh fails
   gets a "sign in again" note with a link in the dialog; nothing else on the page changes.
 - **Failures stay local.** Each call has a time limit of 5 seconds and the apps are asked in parallel. An app that
@@ -379,6 +380,40 @@ the meeting as the booking's source, with a link back.
   can be cancelled in Office Booking. Repeated requests never book twice (an idempotency key per meeting and booking).
 - **Moving.** The suite's export and import keep the booking with the meeting and move its link to Office Booking's
   new address. See the [API reference](docs/api.md#meeting-rooms-from-office-booking).
+
+### Agenda topics from other apps
+
+With `SUITE_AGENDA_URLS` set (the suite sets its other apps) and single sign-on on, editors and administrators see
+**Add from other apps** under a meeting's agenda. The dialog lists the upcoming items of the other apps that the
+person can see there, grouped by app, each with its title, date and details: contract notice periods and end dates,
+document renewals, loans that are due back or late, open handover follow-ups, checklist deadlines, bookings and so
+on, whatever each app's agenda gives the person. The person ticks the ones to discuss and chooses **Add to the
+agenda**: each becomes a topic at the end of the agenda, with the item's title and **From Contract Reminder** (or the
+other app's name) linking to the item in its app.
+
+- **Which days.** From today to two weeks after the meeting (for a meeting in the past, from its own day), at most
+  92 days: for a meeting far ahead, the 92 days that end two weeks after it. Days are those of the server's time zone
+  (`TZ`).
+- **Never twice.** A topic remembers its app and the item's id, so the same item is added to a meeting only once: the
+  dialog shows it as already on the agenda, and adding it again changes nothing. The topic can be renamed, moved and
+  given a presenter, a duration and minutes like any other; saving the agenda keeps its source. A copy of the meeting
+  keeps the topics' sources too.
+- **What the other app says now.** Only the app and the item's id go from the browser to this app's server, which
+  asks the app again and takes the title and link from its answer, so an item that is gone is not added.
+- **This app's own items are left out.** Its own meetings and action items are already here.
+- **The person's own rights, failures stay local.** The other apps are asked in parallel from this app's server with
+  the person's own access token, like [tasks in other apps](#action-items-as-tasks-in-other-apps), each with a time
+  limit of 5 seconds. An app that is not reachable is named in the dialog and the others are listed as usual; an app
+  where the person has no role, or whose version has no agenda, is left out. Changes to the agenda must be saved
+  before adding, so that nothing typed is lost. A password session, or one whose sign-in for the other apps has
+  ended, gets a "sign in again" note with a link.
+- **Untrusted answers.** The answers are checked for their shape, types and lengths, their text is shown as plain
+  text, and a link is kept only when it is `http` or `https` and points to the app's own address: its address in
+  `SUITE_AGENDA_URLS`, or its host name in the suite next to this app's public address (`contracts.example.com` next
+  to `meetings.example.com`). A topic whose link was not kept shows the app's name without a link.
+- **Moving.** The suite's export and import keep each topic's source and move its link to the app's new address. The
+  example data has one topic from Contract Reminder (without a link, so it works without that app). See the
+  [API reference](docs/api.md#agenda-topics-from-other-apps).
 
 ## Architecture
 
@@ -421,8 +456,9 @@ meeting-minutes/
 ```
 
 **Data model:** `meetings` have `agenda_items`, `participants`, `decisions` and `action_items`. Decisions and
-action items can point to an agenda item; `action_item_tasks` records where an action item was sent as a task, and
-`meeting_bookings` a meeting's room booking in Office Booking.
+action items can point to an agenda item; an agenda item added from another app keeps that app and the item's id and
+link; `action_item_tasks` records where an action item was sent as a task, and `meeting_bookings` a meeting's room
+booking in Office Booking.
 `templates` have `template_agenda_items`. `users` and `sessions` handle sign-in; `settings` holds the organization
 name. Whether an action item is overdue is computed from its deadline
 and the server's current date, not stored.
@@ -435,7 +471,7 @@ and the server's current date, not stored.
   usable password.
 - Starting single sign-on and its callback (120 requests a minute), each suite endpoint (600 a minute) and the suite
   bar's routes (600 a minute) are rate-limited per client address; too many requests get 429 with `Retry-After`.
-- With `SUITE_TASK_URLS`, `SUITE_BOOKING_URL` or `SUITE_URL` (and single sign-on), the person's provider tokens are kept with the session, encrypted (AES-256-GCM) with a key
+- With `SUITE_TASK_URLS`, `SUITE_BOOKING_URL`, `SUITE_AGENDA_URLS` or `SUITE_URL` (and single sign-on), the person's provider tokens are kept with the session, encrypted (AES-256-GCM) with a key
   derived from the session cookie's token, so a copy of the database alone does not reveal them. They never reach
   the browser or the logs and are deleted with the session.
 - Passwords are hashed with scrypt (N=2¹⁷, r=8, p=1) and a random salt; minimum length 10 characters.

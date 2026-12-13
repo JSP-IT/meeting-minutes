@@ -116,6 +116,10 @@ describe('suite demo data', () => {
     expect(count(t, 'SELECT COUNT(*) AS n FROM meetings WHERE demo = 1')).toBe(16);
     expect(count(t, 'SELECT COUNT(*) AS n FROM action_items WHERE demo = 1')).toBe(21);
     expect(count(t, 'SELECT COUNT(*) AS n FROM decisions WHERE demo = 1')).toBeGreaterThan(5);
+    // One topic was added from Contract Reminder's deadlines; it has no link, so it works without that app.
+    expect(t.db.prepare("SELECT source_app_name AS app, source_url AS url FROM agenda_items WHERE demo = 1 AND source_app <> ''").all()).toEqual([
+      { app: 'Contract Reminder', url: '' },
+    ]);
     // Everything in a demo meeting is marked.
     for (const table of ['participants', 'agenda_items', 'decisions', 'action_items']) {
       expect(count(t, `SELECT COUNT(*) AS n FROM ${table} x JOIN meetings m ON m.id = x.meeting_id WHERE m.demo <> x.demo`), table).toBe(0);

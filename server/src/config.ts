@@ -40,6 +40,12 @@ export interface Config {
    * Null when not set or when single sign-on is off: the feature is then hidden.
    */
   suiteBookingUrl: string | null;
+  /**
+   * Internal base URLs (without a trailing slash) of the JSP-IT Business Suite apps whose agenda (upcoming items) can
+   * be added to a meeting's agenda (`SUITE_AGENDA_URLS`), without this app itself. Empty when not set or when single
+   * sign-on is off: the feature is then hidden.
+   */
+  suiteAgendaUrls: string[];
 }
 
 export interface OidcConfig {
@@ -112,10 +118,29 @@ function baseUrls(name: string, value: string | undefined, errors: string[]): st
   return urls;
 }
 
+/** At most this many apps in SUITE_AGENDA_URLS. */
+export const MAX_SUITE_AGENDA_URLS = 20;
+
+/**
+ * SUITE_AGENDA_URLS: base URLs like SUITE_TASK_URLS, without the ones that point to this app itself (a host named
+ * meeting-minutes or meetings, or the host and path of PUBLIC_URL), since the suite may hand every app the same list.
+ */
+function agendaUrls(value: string | undefined, publicUrl: string | null, errors: string[]): string[] {
+  const own = publicUrl ? new URL(publicUrl) : null;
+  const urls = baseUrls('SUITE_AGENDA_URLS', value, errors).filter((u) => {
+    const url = new URL(u);
+    const first = url.hostname.split('.')[0];
+    const self = first === DEFAULT_CLIENT_ID || first === 'meetings' || (own !== null && url.host === own.host && url.pathname.replace(/\/+$/, '') === own.pathname.replace(/\/+$/, ''));
+    return !self;
+  });
+  if (urls.length > MAX_SUITE_AGENDA_URLS) errors.push(`SUITE_AGENDA_URLS may list at most ${MAX_SUITE_AGENDA_URLS} apps`);
+  return urls;
+}
+
 /** Single sign-on settings of the JSP-IT Business Suite integration contract (version 1). */
 function loadSso(
   env: NodeJS.ProcessEnv,
-): Pick<Config, 'publicUrl' | 'oidc' | 'localLogin' | 'suiteUrl' | 'suiteInternalUrl' | 'suiteTaskUrls' | 'suiteBookingUrl'> {
+): Pick<Config, 'publicUrl' | 'oidc' | 'localLogin' | 'suiteUrl' | 'suiteInternalUrl' | 'suiteTaskUrls' | 'suiteBookingUrl' | 'suiteAgendaUrls'> {
   const errors: string[] = [];
   const publicUrl = baseUrl('PUBLIC_URL', env.PUBLIC_URL, errors);
   const suiteUrl = baseUrl('SUITE_URL', env.SUITE_URL, errors);
@@ -125,6 +150,7 @@ function loadSso(
   const localLogin = bool(env.AUTH_LOCAL_LOGIN, true);
   const suiteTaskUrls = baseUrls('SUITE_TASK_URLS', env.SUITE_TASK_URLS, errors);
   const suiteBookingUrl = baseUrl('SUITE_BOOKING_URL', env.SUITE_BOOKING_URL, errors);
+  const suiteAgendaUrls = agendaUrls(env.SUITE_AGENDA_URLS, publicUrl, errors);
   let oidc: OidcConfig | null = null;
   if (issuer) {
     if (!publicUrl) errors.push('PUBLIC_URL is required with OIDC_ISSUER: the sign-in redirect address is built from it');
@@ -150,6 +176,7 @@ function loadSso(
     suiteInternalUrl: oidc && suiteUrl ? (suiteInternalUrl ?? suiteUrl) : null,
     suiteTaskUrls: oidc ? suiteTaskUrls : [],
     suiteBookingUrl: oidc ? suiteBookingUrl : null,
+    suiteAgendaUrls: oidc ? suiteAgendaUrls : [],
   };
 }
 

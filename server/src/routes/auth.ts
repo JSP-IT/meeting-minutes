@@ -75,6 +75,8 @@ export async function registerAuthRoutes(app: FastifyInstance, ctx: AppContext):
       suiteBooking: ctx.suiteBookings !== null,
       // The suite bar (bell and messages) may be shown: SUITE_URL with single sign-on. The page asks /api/suite-bar.
       suiteBar: ctx.suiteBar !== null,
+      // "Add from other apps" on the agenda is available (SUITE_AGENDA_URLS with single sign-on).
+      suiteAgenda: ctx.suiteAgendaTopics !== null,
       canChangePassword: req.user ? canChangePassword(req.user.id) : undefined,
       // Only with single sign-on only: otherwise the sign-in page is as it was.
       ...(ssoOnly ? { ssoAuto, signedOut } : {}),

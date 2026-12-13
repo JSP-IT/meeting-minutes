@@ -21,6 +21,6 @@ BSD-2-Clause, BSD-3-Clause, Apache-2.0, 0BSD, BlueOak-1.0.0, CC0-1.0, Unlicense.
 The PDF export uses the 14 standard PDF fonts (Helvetica), which are referenced by name and not embedded, so no
 font license applies.
 
-Last reviewed for v0.8.0 (added @fastify/rate-limit and ip-address, both MIT, for the rate limits of single sign-on,
-the suite endpoints and the suite bar). Reviewed before for v0.2.0 (added openid-client, oauth4webapi and jose, all
+Last reviewed for v0.9.0 (no new dependencies). Reviewed before for v0.8.0 (added @fastify/rate-limit and
+ip-address, both MIT, for the rate limits of single sign-on, the suite endpoints and the suite bar) and for v0.2.0 (added openid-client, oauth4webapi and jose, all
 MIT, for single sign-on).

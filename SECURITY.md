@@ -12,8 +12,8 @@ We aim to acknowledge reports within 5 business days and will agree on a fix and
 
 | Version | Supported |
 | --- | --- |
-| 0.8.x | Yes |
-| < 0.8 | No |
+| 0.9.x | Yes |
+| < 0.9 | No |
 
 ## Scope
 
@@ -35,13 +35,15 @@ service through a single request.
   kept on the server and bound to the browser with a short-lived (10 minutes) `HttpOnly`, `SameSite=Lax` cookie;
   each state works once. ID tokens and access tokens are checked for their signature against the provider's key
   set, issuer, audience and expiry. Users created by single sign-on have no usable password.
-- **Calls to other suite apps and the dashboard (optional, `SUITE_TASK_URLS`, `SUITE_BOOKING_URL`, `SUITE_URL`):** the server calls other JSP-IT Business Suite apps
+- **Calls to other suite apps and the dashboard (optional, `SUITE_TASK_URLS`, `SUITE_BOOKING_URL`, `SUITE_AGENDA_URLS`, `SUITE_URL`):** the server calls other JSP-IT Business Suite apps
   and, for the suite bar, the dashboard with the signed-in person's own access token, so the person's own role applies there. The access token, refresh
   token and expiry are kept with the session, encrypted with AES-256-GCM under a key derived from the session
   cookie's random token (the database holds only that token's hash), never sent to the browser or logged, and
   deleted with the session. Refreshes run once per session at a time. Answers from the other apps are checked for
   their shape, shown as plain text, and only `http`/`https` links are followed; redirects are not followed. The
-  suite bar's notification panel link is used only under `SUITE_URL`.
+  suite bar's notification panel link is used only under `SUITE_URL`. Agenda topics taken from other apps keep a
+  link only when it is under that app's own address; titles and links are always taken from the app's answer on
+  the server, never from the browser.
 - **Rate limits:** starting single sign-on and its callback, each suite endpoint and the suite bar's routes are
   rate-limited per client address (429 with `Retry-After`).
 - **Sessions:** 256-bit random tokens in an `HttpOnly`, `SameSite=Strict` cookie (`Secure` when

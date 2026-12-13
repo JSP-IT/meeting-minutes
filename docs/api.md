@@ -18,7 +18,7 @@ everything editors can.
 | Method | Path | Role | Description |
 |---|---|---|---|
 | GET | `/api/health` | – | `{"status":"ok"}` |
-| GET | `/api/auth/status` | – | `{ setupRequired, user, organizationName, localLogin, sso, suiteUrl, suiteTasks, suiteBooking, suiteBar, canChangePassword }`. `suiteTasks` is `true` when action items can be sent as tasks to other apps (see [Action items as tasks](#action-items-as-tasks-in-other-apps)), `suiteBooking` when meeting rooms can be booked from Office Booking (see [Meeting rooms](#meeting-rooms-from-office-booking)), `suiteBar` when the suite bar may be shown (see [Suite bar](#suite-bar)). `sso` is `{ providerName }` when single sign-on is on, otherwise `null`. With single sign-on only (`AUTH_LOCAL_LOGIN=false`) also `ssoAuto` and `signedOut`: `ssoAuto` is `true` when nobody is signed in and the sign-in page should go straight to `/auth/oidc/login`; the response then sets the 60-second cookie `mm_sso_auto`, and while it lasts `ssoAuto` is `false` (loop guard). `signedOut` is `true` after sign-out (cookie `mm_signed_out`, 10 minutes, cleared at the next signed-in status), and then `ssoAuto` is `false`. |
+| GET | `/api/auth/status` | – | `{ setupRequired, user, organizationName, localLogin, sso, suiteUrl, suiteTasks, suiteBooking, suiteAgenda, suiteBar, canChangePassword }`. `suiteTasks` is `true` when action items can be sent as tasks to other apps (see [Action items as tasks](#action-items-as-tasks-in-other-apps)), `suiteBooking` when meeting rooms can be booked from Office Booking (see [Meeting rooms](#meeting-rooms-from-office-booking)), `suiteAgenda` when agenda topics can be taken from other apps (see [Agenda topics](#agenda-topics-from-other-apps)), `suiteBar` when the suite bar may be shown (see [Suite bar](#suite-bar)). `sso` is `{ providerName }` when single sign-on is on, otherwise `null`. With single sign-on only (`AUTH_LOCAL_LOGIN=false`) also `ssoAuto` and `signedOut`: `ssoAuto` is `true` when nobody is signed in and the sign-in page should go straight to `/auth/oidc/login`; the response then sets the 60-second cookie `mm_sso_auto`, and while it lasts `ssoAuto` is `false` (loop guard). `signedOut` is `true` after sign-out (cookie `mm_signed_out`, 10 minutes, cleared at the next signed-in status), and then `ssoAuto` is `false`. |
 | POST | `/api/auth/setup` | – | First administrator: `{ name, email, password, organizationName?, locale? }`. Only while no users exist. `404` with `AUTH_LOCAL_LOGIN=false`. |
 | POST | `/api/auth/login` | – | `{ email, password }`. Sets the session cookie. `401` on bad credentials, `429` when rate-limited. `404` with `AUTH_LOCAL_LOGIN=false`. |
 | POST | `/api/auth/logout` | – | Ends the session. For a single sign-on session the response has `logoutUrl`, the provider's sign-out address, where the client goes next. With single sign-on only it sets the `mm_signed_out` cookie, so the sign-in page shows a notice instead of going to the provider again. |
@@ -247,7 +247,7 @@ otherwise).
   "app": "meeting-minutes",
   "format": "meeting-minutes-suite-export",
   "formatVersion": 1,
-  "appVersion": "0.8.0",
+  "appVersion": "0.9.0",
   "exportedAt": "2026-12-08T10:15:00.000Z",
   "users": [
     { "ref": "u1", "email": "maija@example.com", "name": "Maija Virtanen", "active": true, "prefs": { "locale": "fi" } }
@@ -276,7 +276,7 @@ otherwise).
 | `templateAgendaItems` | `id`, `templateId`, `position`, `title`, `durationMinutes` |
 | `meetings` | `id`, `title`, `meetingDate`, `startTime`, `endTime`, `location`, `description`, `notes`, `status`, `archivedAt`, `templateId`, `createdBy`, `createdAt`, `updatedAt` |
 | `participants` | `id`, `meetingId`, `position`, `name`, `email`, `role`, `attendance`, `user` |
-| `agendaItems` | `id`, `meetingId`, `position`, `title`, `presenter`, `durationMinutes`, `notes` |
+| `agendaItems` | `id`, `meetingId`, `position`, `title`, `presenter`, `durationMinutes`, `notes`, `sourceApp`, `sourceAppName`, `sourceItemId`, `sourceUrl`: the source fields are `""` for a topic not taken from another app (see [Agenda topics](#agenda-topics-from-other-apps)); a document from version 0.8.0 or earlier has none of them |
 | `decisions` | `id`, `meetingId`, `agendaItemId`, `position`, `text`, `createdAt` |
 | `actionItems` | `id`, `meetingId`, `agendaItemId`, `title`, `description`, `assigneeName`, `assignee`, `dueDate`, `status`, `completedAt`, `createdAt`, `updatedAt` |
 | `actionItemTasks` | `actionItemId`, `app`, `appName`, `taskId`, `taskUrl`, `sentAt`, `sentBy`, `taskStatus`, `taskDoneAt`: the action items sent as tasks to other apps of the suite and their status there (documents from version 0.6.0 or earlier have no status) |
@@ -528,6 +528,67 @@ rights there. Each call has a time limit of 5 seconds.
   cancelled or deleted in Office Booking counts as cancelled here.
 - Deleting a meeting cancels its booking first; one that cannot be cancelled is named in the answer, so that it can
   be cancelled in Office Booking.
+
+## Agenda topics from other apps
+
+With `SUITE_AGENDA_URLS` and single sign-on set, editors can add topics to a meeting's agenda from the upcoming items
+of other JSP-IT Business Suite apps, such as contract deadlines, document reviews or equipment returns. Without either
+setting these routes answer `404` and `suiteAgenda` in `/api/auth/status` is `false`.
+
+The server calls the other apps' agenda endpoint (`GET /api/suite/agenda?from&to&tz`, the same endpoint this app
+offers, see [JSP-IT Business Suite agenda](#jsp-it-business-suite-agenda)) with the person's own access token, like
+the task calls above, so each app shows only what the person may see there. The apps are asked in parallel with a
+time limit of 5 seconds each; one app failing never hides the others. This app's own agenda is left out when it is
+in the list.
+
+| Method | Path | Role | Description |
+|---|---|---|---|
+| GET | `/api/meetings/:id/agenda/suite-items` | E | The other apps' upcoming items for the meeting, per app. |
+| POST | `/api/meetings/:id/agenda/suite-items` | E | `{ items: [{ app, id }] }` (1 to 50): adds these items as topics at the end of the agenda. |
+
+`GET /api/meetings/:id/agenda/suite-items`:
+
+```json
+{
+  "signIn": false,
+  "from": "2026-12-13",
+  "to": "2027-01-01",
+  "sources": [
+    {
+      "app": "contract-reminder", "name": "Contract Reminder", "state": "ok",
+      "items": [{ "id": "deadline:5:notice", "date": "2026-12-20", "time": "2026-12-20T00:00:00+02:00", "allDay": true, "title": "Notice period ends: Cleaning services", "detail": "Northwind Facilities", "tone": "warning", "url": "https://contracts.example.com/contracts/5", "added": false }]
+    },
+    { "app": null, "name": "Document Expiry Tracker", "state": "unavailable", "items": [] }
+  ]
+}
+```
+
+- `from` and `to` (both included) run from today, or from the meeting's day for a past meeting, to 14 days after the
+  meeting, at most 92 days (then the days nearest the meeting). `time` and `date` are in the server's time zone.
+- `signIn` and the per-app `state` work as for tasks above. The answers are checked: `contract` 1, an app id
+  `^[a-z0-9-]{1,40}$`, at most 500 items of `kind` `agenda` with ids `^[A-Za-z0-9_.:-]{1,80}$`, an RFC 3339 `time`
+  in the range, a boolean `allDay`, a title of at most 160 and a detail of at most 200 characters (plain text,
+  control characters become spaces); other items, and a second item with the same id, are left out.
+- `url` is kept only when it is `http` or `https`, without a user name, at most 500 characters, and under the app's
+  address: its address in `SUITE_AGENDA_URLS`, or for a suite app its own host name next to this app's
+  `PUBLIC_URL` (`https://contracts.example.com` next to `https://meetings.example.com`). Otherwise it is `null`.
+- `added` is `true` when the meeting has the item as a topic already.
+
+`POST /api/meetings/:id/agenda/suite-items` asks the picked items' apps again and makes each topic of what the app
+gives the person now (its title and link), never of what the browser sent. The answer is always `200`:
+
+```json
+{ "state": "ok", "signIn": false, "results": [{ "app": "contract-reminder", "id": "deadline:5:notice", "state": "added" }], "meeting": { "id": 12 } }
+```
+
+`meeting` is the whole meeting. Each result has `added`, `already` (the meeting has it as a topic already, or it was
+picked twice), `not_found` (the app no longer shows it in the range) or its app's state (`sign_in`, `forbidden`,
+`unsupported`, `unavailable`). Without tokens the answer is `{ "state": "sign_in" }`.
+
+A topic from another app is an ordinary agenda item with its title, and `source` set to `{ app, appName, itemId,
+url }` (`url` `""` when there is no link); other topics have `source` `null`. A meeting has the same item at most once
+(the app and the item's id). Editing the agenda keeps a topic's source (`PUT /api/meetings/:id/agenda` takes no
+`source`), duplicating a meeting copies it, and the export keeps it. The item's date and detail are not stored.
 
 ## Templates
 
