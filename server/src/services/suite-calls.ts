@@ -128,12 +128,19 @@ export class SuiteCalls {
   }
 
   /**
-   * Calls another app's `/api/suite/*` endpoint with the person's access token. Never throws; a timeout of 5 seconds,
-   * no redirects followed.
+   * Calls another app's `/api/suite/*` endpoint with the person's access token. Never throws; a timeout of 5 seconds
+   * unless `timeoutMs` says otherwise, no redirects followed.
    */
   async call(
     url: string,
-    opts: { method: 'GET' | 'POST' | 'PUT' | 'DELETE'; accessToken: string; lang: Lang; body?: unknown; headers?: Record<string, string> },
+    opts: {
+      method: 'GET' | 'POST' | 'PUT' | 'DELETE';
+      accessToken: string;
+      lang: Lang;
+      body?: unknown;
+      headers?: Record<string, string>;
+      timeoutMs?: number;
+    },
     log?: Logger,
   ): Promise<CallResult> {
     const headers: Record<string, string> = {
@@ -150,7 +157,7 @@ export class SuiteCalls {
         headers,
         body: opts.body === undefined ? undefined : JSON.stringify(opts.body),
         redirect: 'error',
-        signal: AbortSignal.timeout(CALL_TIMEOUT_MS),
+        signal: AbortSignal.timeout(opts.timeoutMs ?? CALL_TIMEOUT_MS),
       });
     } catch (err) {
       log?.warn({ url, reason: err instanceof Error ? err.name : 'error' }, 'JSP-IT Business Suite app not reachable');
@@ -165,6 +172,8 @@ export class SuiteCalls {
       if (status >= 400 && status < 500) return { state: 'unavailable', status, ...(await errorOf(res)) };
       return drain(res, { state: 'unavailable', status });
     }
+    // No content (a dismissal at the dashboard): fine, and nothing to read. Callers that need a body check its shape.
+    if (status === 204) return drain(res, { state: 'ok', status });
     try {
       const length = Number(res.headers.get('content-length') ?? '0');
       if (length > MAX_ANSWER_BYTES) return drain(res, { state: 'unavailable', status });

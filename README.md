@@ -15,7 +15,7 @@ Everything runs on your own server with a single SQLite file. No external AI ser
 
 ![Dashboard with upcoming meetings, open and overdue action items and recent decisions](docs/screenshots/dashboard.png)
 
-> **Status: v0.7.0.** Books a meeting room from Office Booking for a meeting, and follows the status of action items sent as tasks to other apps, marking an action item done when its task is done there. Version 0.6.0 added moving with all its data to another [JSP-IT Business Suite](https://github.com/JSP-IT/jsp-business-suite) installation, 0.5.0 sending action items as tasks to Business Checklists and Employee Onboarding, 0.4.0 removable demo data and the person's agenda over a range of days, 0.3.0 the suite dashboard's feed, and 0.2.0 single sign-on (OpenID Connect) and the suite integration. See the [changelog](CHANGELOG.md).
+> **Status: v0.8.0.** Tells the suite dashboard's notification bell about the person's action items that are due soon or late and about tasks done in other apps, and shows the suite's bell and the administrators' messages in the app. Version 0.7.0 added booking a meeting room from Office Booking for a meeting and following the status of action items sent as tasks to other apps, 0.6.0 moving with all its data to another [JSP-IT Business Suite](https://github.com/JSP-IT/jsp-business-suite) installation, 0.5.0 sending action items as tasks to Business Checklists and Employee Onboarding, 0.4.0 removable demo data and the person's agenda over a range of days, 0.3.0 the suite dashboard's feed, and 0.2.0 single sign-on (OpenID Connect) and the suite integration. See the [changelog](CHANGELOG.md).
 
 ## Contents
 
@@ -57,7 +57,8 @@ Everything runs on your own server with a single SQLite file. No external AI ser
   input validation on every endpoint. See [Security](#security).
 - **Single sign-on**: optional sign-in through an OpenID Connect provider such as Keycloak, and a summary, the
   day's meetings and action items, the person's agenda, removable demo data, action items as tasks in other apps
-  with their status, meeting rooms from Office Booking and moving to another installation for the [JSP-IT Business Suite](https://github.com/JSP-IT/jsp-business-suite). See
+  with their status, meeting rooms from Office Booking, the suite's notification bell and administrators' messages,
+  and moving to another installation for the [JSP-IT Business Suite](https://github.com/JSP-IT/jsp-business-suite). See
   [Single sign-on and JSP-IT Business Suite](#single-sign-on-and-jsp-it-business-suite).
 
 ## Screenshots
@@ -195,7 +196,8 @@ All settings are environment variables; see [.env.example](.env.example).
 | `OIDC_CLIENT_SECRET` | – | The client secret (or `OIDC_CLIENT_SECRET_FILE`, a file that holds it). |
 | `OIDC_PROVIDER_NAME` | – | Name on the sign-in button, for example `JSP-IT Business Suite`. |
 | `AUTH_LOCAL_LOGIN` | `true` | `false` turns off password sign-in, the first-run setup page and user and password management when single sign-on is on. |
-| `SUITE_URL` | – | Address of the JSP-IT Business Suite dashboard, linked from the navigation. |
+| `SUITE_URL` | – | Address of the JSP-IT Business Suite dashboard, linked from the navigation. With single sign-on it also turns on the [suite bar](#notifications-and-messages-in-the-suite) (the bell and the administrators' messages). |
+| `SUITE_INTERNAL_URL` | `SUITE_URL` | The dashboard's address for calls from this server (the suite bar), for example `http://portal:8080` inside the suite's network. |
 | `SUITE_TASK_URLS` | – | Internal base URLs of the JSP-IT Business Suite apps that take action items as tasks, comma separated, for example `http://business-checklists:3000,http://employee-onboarding:8000`. Needs single sign-on; empty hides the feature. See [Action items as tasks](#action-items-as-tasks-in-other-apps). |
 | `SUITE_BOOKING_URL` | – | Internal base URL of Office Booking, for example `http://office-booking:8080`, to book meeting rooms for meetings. Needs single sign-on; empty hides the feature. See [Meeting rooms from Office Booking](#meeting-rooms-from-office-booking). |
 
@@ -260,6 +262,11 @@ Then set `OIDC_ISSUER`, `OIDC_CLIENT_ID`, `OIDC_CLIENT_SECRET` and `PUBLIC_URL` 
   items (the person's meetings and own action items that are due) for every day from `from` to `to`, at most 92
   days and 500 items, sorted by time, with the same ids as the feed. `from` and `to` are required; `tz` defaults to
   the server's time zone. It is authenticated like the summary, for every role.
+- **Suite notifications.** `GET /api/suite/notifications?since=<RFC 3339 time>` gives the suite dashboard's bell the
+  person's own notifications since `since` (default 30 days back), at most 100, newest first: the person's open
+  action items due within 3 days and those that are late, and, for editors and administrators with
+  `SUITE_TASK_URLS`, tasks they sent to another app that were done there (not those of their own action items). It
+  is authenticated like the summary, for every role. See [Notifications and messages](#notifications-and-messages-in-the-suite).
 - **Demo data.** `GET /api/suite/demo` tells any user with a role whether demo data is there and how many rows it
   has. `POST /api/suite/demo?tz=<IANA zone>` (administrators) adds the example company's people, templates,
   meetings with minutes, decisions and action items, in the language of `Accept-Language`, with dates around today
@@ -275,6 +282,32 @@ Then set `OIDC_ISSUER`, `OIDC_CLIENT_ID`, `OIDC_CLIENT_SECRET` and `PUBLIC_URL` 
 - **Export and import.** `GET /api/suite/export` gives everything of the organization's own as one JSON document,
   `GET /api/suite/import` tells whether the app is empty, and `POST /api/suite/import` loads a document into an
   empty app, all or nothing. Administrators only; authenticated like the summary.
+
+### Notifications and messages in the suite
+
+With `SUITE_URL` set and single sign-on on, the app shows the **suite bar**: next to the link back to the dashboard
+(in the top bar on small screens) a bell with the person's number of unread notifications in the whole suite, which
+opens the dashboard's notification panel, and the suite administrators' messages (a service break, for example) as
+banners at the top of the page, each with **Dismiss**. A dismissed message is gone in every app of the suite.
+
+- **What this app tells the bell.** `GET /api/suite/notifications` gives the dashboard the person's open action items
+  that are due within 3 days (from the day they became due soon) and those that are late (from the day after the
+  due date: a new notification), and the tasks they sent to Business Checklists or Employee Onboarding that were
+  done there. A changed due date makes the notification new again. The dashboard keeps what the person has read.
+- **How the page gets the bar.** After the page has appeared, it asks this app's own server (`GET /api/suite-bar`,
+  with the session cookie), which asks the dashboard (`SUITE_INTERNAL_URL`, else `SUITE_URL`) with the person's own
+  access token, kept on the server as for [tasks in other apps](#action-items-as-tasks-in-other-apps). The page asks
+  again every five minutes while it is visible; the server keeps the dashboard's answer for a minute per session and
+  waits at most 3 seconds for it. Dismissing (`POST /api/suite-bar/messages/<id>/dismiss`, with the CSRF header) is
+  forwarded the same way.
+- **Nothing breaks.** Without `SUITE_URL` or single sign-on, for a password session or one from before version
+  0.8.0, when the token cannot be refreshed, and when the dashboard is down, slow or answers something unexpected,
+  the page shows only the link back to the dashboard, as before; it never asks the person to sign in for the bar.
+  The dashboard's answer is checked (counts, lengths, `http` and `https` links only, the panel's address only under
+  `SUITE_URL`) and its texts are shown as plain text.
+- **Accessible.** The bell is a link named "Notifications" with the count in words ("3 unread") for screen readers,
+  a polite announcement when the count grows while the page is open, and the banners say "Notice" or "Warning" in
+  words; both themes meet WCAG AA.
 
 ### Moving to another suite installation
 
@@ -313,7 +346,7 @@ the task, also in the action item list. Sending again to the same app gives the 
   random token, which only the browser holds. They are never sent to the browser or logged, and they are deleted
   when the person signs out or the session ends. Before a call, an access token that expires within 30 seconds is
   refreshed at the provider with the app's client id and secret, once per session even for parallel calls. They
-  are kept only when `SUITE_TASK_URLS` or `SUITE_BOOKING_URL` is set.
+  are kept only when `SUITE_TASK_URLS`, `SUITE_BOOKING_URL` or `SUITE_URL` is set.
 - **Sign in again.** A session from before version 0.5.0, a password session, or a session whose refresh fails
   gets a "sign in again" note with a link in the dialog; nothing else on the page changes.
 - **Failures stay local.** Each call has a time limit of 5 seconds and the apps are asked in parallel. An app that
@@ -397,10 +430,12 @@ and the server's current date, not stored.
 ## Security
 
 - Single sign-on uses the authorization code flow with PKCE, `state` and `nonce`; ID tokens are checked for their
-  signature, issuer, audience, expiry and nonce. The suite endpoints (summary, feed, agenda, demo data, export and
-  import) accept only signed access tokens for the app's client. Users created by single sign-on have no usable
-  password.
-- With `SUITE_TASK_URLS` or `SUITE_BOOKING_URL`, the person's provider tokens are kept with the session, encrypted (AES-256-GCM) with a key
+  signature, issuer, audience, expiry and nonce. The suite endpoints (summary, feed, agenda, notifications, demo data,
+  export and import) accept only signed access tokens for the app's client. Users created by single sign-on have no
+  usable password.
+- Starting single sign-on and its callback (120 requests a minute), each suite endpoint (600 a minute) and the suite
+  bar's routes (600 a minute) are rate-limited per client address; too many requests get 429 with `Retry-After`.
+- With `SUITE_TASK_URLS`, `SUITE_BOOKING_URL` or `SUITE_URL` (and single sign-on), the person's provider tokens are kept with the session, encrypted (AES-256-GCM) with a key
   derived from the session cookie's token, so a copy of the database alone does not reveal them. They never reach
   the browser or the logs and are deleted with the session.
 - Passwords are hashed with scrypt (N=2¹⁷, r=8, p=1) and a random salt; minimum length 10 characters.

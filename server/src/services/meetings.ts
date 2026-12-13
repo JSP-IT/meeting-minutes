@@ -899,6 +899,42 @@ export class MeetingService {
       .all(range.from, range.to, user.id, user.id, user.email, limit) as unknown as SuiteActionRow[];
   }
 
+  /**
+   * The data of the person's notifications in the JSP-IT Business Suite, at most `limit` of each:
+   *
+   * - `due`: the user's action items that are not done and are due from `dueFrom` to `dueTo` (dates), latest first;
+   * - `sentDone`: tasks the user sent to another app that are done there, from `doneFrom` to `doneTo` (UTC
+   *   timestamps), latest first, except those of action items that are the user's own (then the user did it).
+   */
+  suiteNotifications(
+    userId: number,
+    range: { dueFrom: string; dueTo: string; doneFrom: string; doneTo: string },
+    limit: number,
+  ): { due: (SuiteActionRow & { createdAt: string })[]; sentDone: (SuiteActionRow & { app: string; appName: string; doneAt: string })[] } {
+    const due = this.db
+      .prepare(
+        `SELECT a.id, a.title, a.meeting_id AS meetingId, m.title AS meetingTitle, a.due_date AS dueDate, a.completed_at AS completedAt,
+                a.created_at AS createdAt
+           FROM action_items a JOIN meetings m ON m.id = a.meeting_id
+          WHERE a.status <> 'done' AND a.due_date BETWEEN ? AND ? AND a.assignee_user_id = ?
+          ORDER BY a.due_date DESC, a.id DESC LIMIT ?`,
+      )
+      .all(range.dueFrom, range.dueTo, userId, limit) as unknown as (SuiteActionRow & { createdAt: string })[];
+    const sentDone = this.db
+      .prepare(
+        `SELECT a.id, a.title, a.meeting_id AS meetingId, m.title AS meetingTitle, a.due_date AS dueDate, a.completed_at AS completedAt,
+                t.app, t.app_name AS appName, t.task_done_at AS doneAt
+           FROM action_item_tasks t
+           JOIN action_items a ON a.id = t.action_item_id
+           JOIN meetings m ON m.id = a.meeting_id
+          WHERE t.sent_by = ? AND t.task_status = 'done' AND t.task_done_at IS NOT NULL AND t.task_done_at >= ? AND t.task_done_at <= ?
+            AND (a.assignee_user_id IS NULL OR a.assignee_user_id <> ?)
+          ORDER BY t.task_done_at DESC, a.id DESC LIMIT ?`,
+      )
+      .all(userId, range.doneFrom, range.doneTo, userId, limit) as unknown as (SuiteActionRow & { app: string; appName: string; doneAt: string })[];
+    return { due, sentDone };
+  }
+
   recentDecisions(limit: number): { id: number; text: string; meetingId: number; meetingTitle: string; meetingDate: string }[] {
     return (
       this.db
