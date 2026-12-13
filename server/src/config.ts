@@ -26,6 +26,11 @@ export interface Config {
   /** Address of the JSP-IT Business Suite dashboard, linked from the app; null hides the link. */
   suiteUrl: string | null;
   /**
+   * Address of the dashboard for calls from this server (the suite bar: notification count and messages):
+   * `SUITE_INTERNAL_URL`, else `SUITE_URL`. Null without `SUITE_URL` or without single sign-on: there is then no bar.
+   */
+  suiteInternalUrl: string | null;
+  /**
    * Internal base URLs (without a trailing slash) of the JSP-IT Business Suite apps that take action items as tasks
    * (`SUITE_TASK_URLS`). Empty when not set or when single sign-on is off: the feature is then hidden.
    */
@@ -108,10 +113,13 @@ function baseUrls(name: string, value: string | undefined, errors: string[]): st
 }
 
 /** Single sign-on settings of the JSP-IT Business Suite integration contract (version 1). */
-function loadSso(env: NodeJS.ProcessEnv): Pick<Config, 'publicUrl' | 'oidc' | 'localLogin' | 'suiteUrl' | 'suiteTaskUrls' | 'suiteBookingUrl'> {
+function loadSso(
+  env: NodeJS.ProcessEnv,
+): Pick<Config, 'publicUrl' | 'oidc' | 'localLogin' | 'suiteUrl' | 'suiteInternalUrl' | 'suiteTaskUrls' | 'suiteBookingUrl'> {
   const errors: string[] = [];
   const publicUrl = baseUrl('PUBLIC_URL', env.PUBLIC_URL, errors);
   const suiteUrl = baseUrl('SUITE_URL', env.SUITE_URL, errors);
+  const suiteInternalUrl = baseUrl('SUITE_INTERNAL_URL', env.SUITE_INTERNAL_URL, errors);
   const issuer = baseUrl('OIDC_ISSUER', env.OIDC_ISSUER, errors);
   const clientSecret = secret(env, 'OIDC_CLIENT_SECRET', errors);
   const localLogin = bool(env.AUTH_LOCAL_LOGIN, true);
@@ -139,6 +147,7 @@ function loadSso(env: NodeJS.ProcessEnv): Pick<Config, 'publicUrl' | 'oidc' | 'l
     oidc,
     localLogin: localLogin || !oidc,
     suiteUrl,
+    suiteInternalUrl: oidc && suiteUrl ? (suiteInternalUrl ?? suiteUrl) : null,
     suiteTaskUrls: oidc ? suiteTaskUrls : [],
     suiteBookingUrl: oidc ? suiteBookingUrl : null,
   };

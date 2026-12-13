@@ -20,6 +20,9 @@ import { SuiteCalls } from './services/suite-calls.ts';
 import { SuiteTasks } from './services/suite-tasks.ts';
 import { SuiteBookings } from './services/suite-bookings.ts';
 import { registerSuiteBookingRoutes } from './routes/suite-bookings.ts';
+import { SuiteBar } from './services/suite-bar.ts';
+import { registerSuiteBarRoutes } from './routes/suite-bar.ts';
+import { registerRouteLimits } from './route-limits.ts';
 
 export interface AppDeps {
   config: Config;
@@ -47,9 +50,12 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
   const now = deps.now ?? (() => new Date());
   const oidc = config.oidc ? new OidcClient(config.oidc) : null;
   const meetings = new MeetingService(db, now, () => localDate(now()));
-  // Calling other JSP-IT Business Suite apps needs single sign-on (the person's own token) and the setting.
+  // Calling other JSP-IT Business Suite apps and the dashboard needs single sign-on (the person's own token) and a
+  // setting: SUITE_TASK_URLS, SUITE_BOOKING_URL or SUITE_URL (the suite bar). Only then are the tokens kept.
   const suiteCalls =
-    oidc && (config.suiteTaskUrls.length > 0 || config.suiteBookingUrl) ? new SuiteCalls({ db, oidc, now, fetch: deps.fetch }) : null;
+    oidc && (config.suiteTaskUrls.length > 0 || config.suiteBookingUrl || config.suiteInternalUrl)
+      ? new SuiteCalls({ db, oidc, now, fetch: deps.fetch })
+      : null;
   const ctx: AppContext = {
     config,
     db,
@@ -68,6 +74,10 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
     suiteBookings:
       suiteCalls && config.suiteBookingUrl
         ? new SuiteBookings({ db, meetings, calls: suiteCalls, url: config.suiteBookingUrl, publicUrl: config.publicUrl ?? '', now })
+        : null,
+    suiteBar:
+      suiteCalls && config.suiteInternalUrl && config.suiteUrl
+        ? new SuiteBar({ calls: suiteCalls, url: config.suiteInternalUrl, suiteUrl: config.suiteUrl, now })
         : null,
   };
 
@@ -126,12 +136,14 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
 
   app.get('/api/health', async () => ({ status: 'ok' }));
 
+  await registerRouteLimits(app);
   await registerAuthRoutes(app, ctx);
   await registerMeetingRoutes(app, ctx);
   await registerAdminRoutes(app, ctx);
   await registerSsoRoutes(app, ctx);
   await registerSuiteTaskRoutes(app, ctx);
   await registerSuiteBookingRoutes(app, ctx);
+  await registerSuiteBarRoutes(app, ctx);
 
   app.all('/api/*', async () => {
     throw new HttpError(404, 'Not found', 'not_found');

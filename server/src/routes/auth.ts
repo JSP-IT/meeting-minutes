@@ -73,6 +73,8 @@ export async function registerAuthRoutes(app: FastifyInstance, ctx: AppContext):
       suiteTasks: ctx.suiteTasks !== null,
       // "Book a room" from Office Booking is available (SUITE_BOOKING_URL with single sign-on).
       suiteBooking: ctx.suiteBookings !== null,
+      // The suite bar (bell and messages) may be shown: SUITE_URL with single sign-on. The page asks /api/suite-bar.
+      suiteBar: ctx.suiteBar !== null,
       canChangePassword: req.user ? canChangePassword(req.user.id) : undefined,
       // Only with single sign-on only: otherwise the sign-in page is as it was.
       ...(ssoOnly ? { ssoAuto, signedOut } : {}),
@@ -130,7 +132,9 @@ export async function registerAuthRoutes(app: FastifyInstance, ctx: AppContext):
     let idToken = '';
     if (req.sessionToken) {
       idToken = sessionIdToken(ctx.db, req.sessionToken);
+      // The person's provider tokens go with the session, and the suite bar's kept answer with them.
       deleteSession(ctx.db, req.sessionToken);
+      ctx.suiteBar?.forget(req.sessionToken);
     }
     const cookies = [sessionCookie('', ctx.config, 0)];
     // The provider returns to the app's start page; the sign-in page there shows a notice instead of signing in again.

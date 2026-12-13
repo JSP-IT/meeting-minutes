@@ -18,7 +18,7 @@ everything editors can.
 | Method | Path | Role | Description |
 |---|---|---|---|
 | GET | `/api/health` | – | `{"status":"ok"}` |
-| GET | `/api/auth/status` | – | `{ setupRequired, user, organizationName, localLogin, sso, suiteUrl, suiteTasks, suiteBooking, canChangePassword }`. `suiteTasks` is `true` when action items can be sent as tasks to other apps (see [Action items as tasks](#action-items-as-tasks-in-other-apps)), `suiteBooking` when meeting rooms can be booked from Office Booking (see [Meeting rooms](#meeting-rooms-from-office-booking)). `sso` is `{ providerName }` when single sign-on is on, otherwise `null`. With single sign-on only (`AUTH_LOCAL_LOGIN=false`) also `ssoAuto` and `signedOut`: `ssoAuto` is `true` when nobody is signed in and the sign-in page should go straight to `/auth/oidc/login`; the response then sets the 60-second cookie `mm_sso_auto`, and while it lasts `ssoAuto` is `false` (loop guard). `signedOut` is `true` after sign-out (cookie `mm_signed_out`, 10 minutes, cleared at the next signed-in status), and then `ssoAuto` is `false`. |
+| GET | `/api/auth/status` | – | `{ setupRequired, user, organizationName, localLogin, sso, suiteUrl, suiteTasks, suiteBooking, suiteBar, canChangePassword }`. `suiteTasks` is `true` when action items can be sent as tasks to other apps (see [Action items as tasks](#action-items-as-tasks-in-other-apps)), `suiteBooking` when meeting rooms can be booked from Office Booking (see [Meeting rooms](#meeting-rooms-from-office-booking)), `suiteBar` when the suite bar may be shown (see [Suite bar](#suite-bar)). `sso` is `{ providerName }` when single sign-on is on, otherwise `null`. With single sign-on only (`AUTH_LOCAL_LOGIN=false`) also `ssoAuto` and `signedOut`: `ssoAuto` is `true` when nobody is signed in and the sign-in page should go straight to `/auth/oidc/login`; the response then sets the 60-second cookie `mm_sso_auto`, and while it lasts `ssoAuto` is `false` (loop guard). `signedOut` is `true` after sign-out (cookie `mm_signed_out`, 10 minutes, cleared at the next signed-in status), and then `ssoAuto` is `false`. |
 | POST | `/api/auth/setup` | – | First administrator: `{ name, email, password, organizationName?, locale? }`. Only while no users exist. `404` with `AUTH_LOCAL_LOGIN=false`. |
 | POST | `/api/auth/login` | – | `{ email, password }`. Sets the session cookie. `401` on bad credentials, `429` when rate-limited. `404` with `AUTH_LOCAL_LOGIN=false`. |
 | POST | `/api/auth/logout` | – | Ends the session. For a single sign-on session the response has `logoutUrl`, the provider's sign-out address, where the client goes next. With single sign-on only it sets the `mm_signed_out` cookie, so the sign-in page shows a notice instead of going to the provider again. |
@@ -34,6 +34,9 @@ These are browser navigations outside `/api`, available when `OIDC_ISSUER` is se
 |---|---|---|
 | GET | `/auth/oidc/login?next=<path>` | Starts sign-in at the provider (authorization code flow with PKCE). `next` is a local path to return to. |
 | GET | `/auth/oidc/callback` | The provider returns here (`PUBLIC_URL/auth/oidc/callback`). Starts a session and redirects to `next`, or shows why sign-in failed (`400`, `403` or `503`). |
+
+Both are rate-limited to 120 requests a minute per client address, and each `/api/suite/` endpoint to 600 a minute
+per client address; too many requests get `429` with `error: "rate_limited"` and `Retry-After`.
 
 ## JSP-IT Business Suite summary
 
@@ -130,6 +133,63 @@ The items are the feed's `agenda` items (see above) of every day in the range, w
 same meeting or action item has the same id in both. Meetings happen once; nothing repeats. At most 500 items,
 sorted by `time` and then `id`.
 
+## JSP-IT Business Suite notifications
+
+`GET /api/suite/notifications` gives the suite dashboard's bell and notification panel what the person must do or
+know in this app. It is authenticated like the summary, with the same errors, and every role may use it. `since`
+(optional, an RFC 3339 time with an offset, default 30 days back) is the oldest time wanted; anything else gives
+`400` with `error: "validation"`. The app does not keep what the person has read: the dashboard does.
+
+```
+GET /api/suite/notifications?since=2026-11-12T08:00:00Z
+Authorization: Bearer <access token>
+Accept-Language: en
+```
+
+```json
+{
+  "contract": 1,
+  "app": "meeting-minutes",
+  "kinds": [
+    { "id": "action_item_due", "label": "Your action items due within 3 days" },
+    { "id": "action_item_overdue", "label": "Your overdue action items" },
+    { "id": "sent_task_done", "label": "Tasks you sent that were done in another app" }
+  ],
+  "items": [
+    { "id": "action_item_due:31", "kind": "action_item_due", "severity": "warning", "title": "Action item due 9 Dec 2026: Send the offer", "detail": "Meeting: Sales meeting", "time": "2026-12-06T00:00:00+02:00", "url": "https://meetings.example.com/meetings/11?tab=actions" },
+    { "id": "sent_task_done:28:business-checklists", "kind": "sent_task_done", "severity": "info", "title": "Task done in Business Checklists: Order the inventory list", "detail": "Meeting: Weekly team meeting", "time": "2026-12-05T14:20:00+02:00", "url": "https://meetings.example.com/meetings/12?tab=actions" },
+    { "id": "action_item_overdue:25", "kind": "action_item_overdue", "severity": "danger", "title": "Action item overdue since 1 Dec 2026: Call the bank", "detail": "Meeting: Weekly team meeting", "time": "2026-12-02T00:00:00+02:00", "url": "https://meetings.example.com/meetings/12?tab=actions" }
+  ]
+}
+```
+
+- `action_item_due` (`warning`): the person's own action item that is not done and is due within 3 days. `time` is
+  the start of the day it became due soon (3 days before the due date, or the day it was made if that is later) in
+  the server's time zone (`TZ`).
+- `action_item_overdue` (`danger`): the person's own action item that is not done and is past its due date. `time`
+  is the start of the day after the due date, so it is a new notification, with its own `id`, after the "due soon"
+  one. A due date moved later gives either kind a later `time`, which makes it new again in the dashboard.
+- `sent_task_done` (`info`): a task the person sent from an action item to another app (see
+  [Action items as tasks](#action-items-as-tasks-in-other-apps)) is done there, at the time that app gave. Not for an
+  action item that is the person's own (then the person did it). Only for editors and administrators, and only with
+  `SUITE_TASK_URLS`; it is then also in `kinds`.
+- `kinds` lists every kind the app can send to the person. Items are newest first, at most 100, never before `since`
+  or in the future.
+
+## Suite bar
+
+With `SUITE_URL` and single sign-on, the web client shows the suite's notification bell and the administrators'
+messages. It asks these routes with the session cookie; the server asks the dashboard
+(`SUITE_INTERNAL_URL`, else `SUITE_URL`) with the person's own access token, which never reaches the browser.
+`/api/auth/status` has `suiteBar: true` when the bar may be shown.
+
+| Method | Path | Role | Description |
+|---|---|---|---|
+| GET | `/api/suite-bar` | V | `{ unread, unreadText, complete, panelUrl, messages: [{ id, severity, text, link }] }`, checked and cleaned from the dashboard's answer: `unread` a whole number, `unreadText` at most 40 characters, `panelUrl` only under `SUITE_URL` (else `SUITE_URL/notifications`), at most 10 messages with `severity` `info` or `warning`, `text` 1 to 500 characters and `link` an `http(s)` address or `null`. `204` when there is no bar: no `SUITE_URL` or single sign-on, no token in the session (a password session or one from before 0.8.0, or a failed refresh), or the dashboard refused, did not answer within 3 seconds or answered something else. The answer is kept for a minute per session. `Cache-Control: no-store`. |
+| POST | `/api/suite-bar/messages/:id/dismiss` | V | Dismisses the message at the dashboard (and so in every app) and forgets the kept answer. Always `204`, also when the dashboard cannot be reached. |
+
+Both routes are rate-limited (600 requests a minute per client address and route).
+
 ## JSP-IT Business Suite demo data
 
 The suite's administrators can fill the app with an example company's data and remove it again without touching
@@ -187,7 +247,7 @@ otherwise).
   "app": "meeting-minutes",
   "format": "meeting-minutes-suite-export",
   "formatVersion": 1,
-  "appVersion": "0.7.0",
+  "appVersion": "0.8.0",
   "exportedAt": "2026-12-08T10:15:00.000Z",
   "users": [
     { "ref": "u1", "email": "maija@example.com", "name": "Maija Virtanen", "active": true, "prefs": { "locale": "fi" } }

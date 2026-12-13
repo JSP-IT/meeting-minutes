@@ -9,6 +9,7 @@ import type { MeetingService, TemplateService } from './services/meetings.ts';
 import type { SuiteCalls } from './services/suite-calls.ts';
 import type { SuiteTasks } from './services/suite-tasks.ts';
 import type { SuiteBookings } from './services/suite-bookings.ts';
+import type { SuiteBar } from './services/suite-bar.ts';
 
 declare module 'fastify' {
   interface FastifyRequest {
@@ -36,6 +37,8 @@ export interface AppContext {
   suiteTasks: SuiteTasks | null;
   /** Meeting rooms from Office Booking (SUITE_BOOKING_URL); null when not configured or without single sign-on. */
   suiteBookings: SuiteBookings | null;
+  /** The suite bar (notification count and messages) from the dashboard; null without SUITE_URL or single sign-on. */
+  suiteBar: SuiteBar | null;
 }
 
 /** Header every state-changing API request must carry. Browsers cannot send it cross-site without CORS. */

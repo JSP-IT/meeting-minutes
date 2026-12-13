@@ -1,5 +1,5 @@
-// Single sign-on and the JSP-IT Business Suite summary, feed, agenda, demo data, export and import endpoints (integration
-// contract version 1).
+// Single sign-on and the JSP-IT Business Suite summary, feed, agenda, notifications, demo data, export and import
+// endpoints (integration contract version 1).
 import { timingSafeEqual } from 'node:crypto';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import type { AppContext } from '../http.ts';
@@ -14,7 +14,9 @@ import { addDemo, demoState, removeDemo } from '../services/suite-demo.ts';
 import { exportDocument, IMPORT_BODY_LIMIT, ImportRefused, importDocument, importStatus } from '../services/suite-export.ts';
 import { suiteAgendaItems, suiteFeedItems } from '../services/suite-feed.ts';
 import { APP_ID, APP_NAME, suiteSummaryItems } from '../services/suite-summary.ts';
-import { suiteAgendaQuery, suiteDemoQuery, suiteFeedQuery } from '../validation.ts';
+import { NOTIFICATION_DAYS, notificationKinds, suiteNotifications } from '../services/suite-notifications.ts';
+import { SIGN_IN_LIMIT, SUITE_LIMIT } from '../route-limits.ts';
+import { suiteAgendaQuery, suiteDemoQuery, suiteFeedQuery, suiteNotificationsQuery } from '../validation.ts';
 
 /**
  * Holds the state of a pending sign-in in the browser. The provider's callback is a cross-site navigation, so this
@@ -53,10 +55,14 @@ export async function registerSsoRoutes(app: FastifyInstance, ctx: AppContext): 
       .send(ssoErrorPage(error, pickLang(req.headers['accept-language']), APP_NAME));
   };
 
+  // Rate limits of the routes that check a sign-in or an access token (see route-limits.ts).
+  const signIn = { config: { rateLimit: SIGN_IN_LIMIT } };
+  const suite = { config: { rateLimit: SUITE_LIMIT } };
+
   app.get('/auth/oidc/error.css', async (_req, reply) => reply.type('text/css; charset=utf-8').send(SSO_ERROR_CSS));
 
   /** Starts single sign-on: the authorization code flow with PKCE, state and nonce. */
-  app.get('/auth/oidc/login', async (req, reply) => {
+  app.get('/auth/oidc/login', signIn, async (req, reply) => {
     const oidc = requireOidc();
     const pending = ctx.pendingLogins.begin(safeNext((req.query as { next?: unknown }).next));
     if (!pending) return errorPage(req, reply, 503, 'unavailable');
@@ -74,7 +80,7 @@ export async function registerSsoRoutes(app: FastifyInstance, ctx: AppContext): 
   });
 
   /** Finishes single sign-on and starts a normal session for the linked user. */
-  app.get('/auth/oidc/callback', async (req, reply) => {
+  app.get('/auth/oidc/callback', signIn, async (req, reply) => {
     const oidc = requireOidc();
     const cookies = [oidcCookie('', secure, 0)];
     const query = req.url.includes('?') ? req.url.slice(req.url.indexOf('?') + 1) : '';
@@ -103,7 +109,8 @@ export async function registerSsoRoutes(app: FastifyInstance, ctx: AppContext): 
       req.log.info({ reason: link.reason }, 'single sign-on refused');
       return errorPage(req, reply, 403, link.reason, cookies);
     }
-    // The person's own tokens are kept (encrypted, server-side) only when the app calls other JSP-IT Business Suite apps.
+    // The person's own tokens are kept (encrypted, server-side) only when the app calls other JSP-IT Business Suite apps
+    // or the dashboard (the suite bar).
     const keep = ctx.suiteCalls !== null && result.tokens.accessToken !== '';
     const token = createSession(ctx.db, link.userId, policy, ctx.now(), result.idToken, keep ? result.tokens : null);
     // Setting the SameSite=Strict session cookie works here; the browser sends it from the next same-site request on,
@@ -147,14 +154,14 @@ export async function registerSsoRoutes(app: FastifyInstance, ctx: AppContext): 
   };
 
   /** Numbers for the JSP-IT Business Suite dashboard, for a bearer access token of the provider. */
-  app.get('/api/suite/summary', async (req, reply) => {
+  app.get('/api/suite/summary', suite, async (req, reply) => {
     const person = await suitePerson(req, reply);
     if (!person) return reply;
     return { contract: 1, app: APP_ID, items: suiteSummaryItems(ctx, person.user, person.lang, ctx.config.publicUrl ?? '') };
   });
 
   /** The person's day for the JSP-IT Business Suite dashboard's feed: `?date=YYYY-MM-DD&tz=<IANA zone>`, both optional. */
-  app.get('/api/suite/feed', async (req, reply) => {
+  app.get('/api/suite/feed', suite, async (req, reply) => {
     const person = await suitePerson(req, reply);
     if (!person) return reply;
     const q = parse(suiteFeedQuery, req.query);
@@ -172,7 +179,7 @@ export async function registerSsoRoutes(app: FastifyInstance, ctx: AppContext): 
    * The person's agenda for the JSP-IT Business Suite: the feed's agenda items on every day from `from` to `to` (inclusive,
    * at most 92 days) in the zone `tz` (default: the app's own).
    */
-  app.get('/api/suite/agenda', async (req, reply) => {
+  app.get('/api/suite/agenda', suite, async (req, reply) => {
     const person = await suitePerson(req, reply);
     if (!person) return reply;
     const q = parse(suiteAgendaQuery, req.query);
@@ -183,6 +190,23 @@ export async function registerSsoRoutes(app: FastifyInstance, ctx: AppContext): 
       from: range.from,
       to: range.to,
       items: suiteAgendaItems(ctx, person.user, person.lang, ctx.config.publicUrl ?? '', range),
+    };
+  });
+
+  /**
+   * The person's notifications for the JSP-IT Business Suite dashboard's bell: `?since=<RFC 3339>` (default 30 days
+   * back), at most 100, newest first, and every kind the app can send to the person.
+   */
+  app.get('/api/suite/notifications', suite, async (req, reply) => {
+    const person = await suitePerson(req, reply);
+    if (!person) return reply;
+    const q = parse(suiteNotificationsQuery, req.query);
+    const since = q.since ?? ctx.now().getTime() - NOTIFICATION_DAYS * 86_400_000;
+    return {
+      contract: 1,
+      app: APP_ID,
+      kinds: notificationKinds(ctx, person.user, person.lang),
+      items: suiteNotifications(ctx, person.user, person.lang, ctx.config.publicUrl ?? '', since),
     };
   });
 
@@ -198,14 +222,14 @@ export async function registerSsoRoutes(app: FastifyInstance, ctx: AppContext): 
     return person;
   };
 
-  app.get('/api/suite/demo', async (req, reply) => {
+  app.get('/api/suite/demo', suite, async (req, reply) => {
     const person = await suitePerson(req, reply);
     if (!person) return reply;
     return demoAnswer();
   });
 
   /** Adds the demo data, replacing any that is there, with dates relative to today in `tz` (default: the app's zone). */
-  app.post('/api/suite/demo', async (req, reply) => {
+  app.post('/api/suite/demo', suite, async (req, reply) => {
     const person = await suiteAdmin(req, reply);
     if (!person) return reply;
     const q = parse(suiteDemoQuery, req.query);
@@ -214,7 +238,7 @@ export async function registerSsoRoutes(app: FastifyInstance, ctx: AppContext): 
   });
 
   /** Removes the demo data and nothing else. */
-  app.delete('/api/suite/demo', async (req, reply) => {
+  app.delete('/api/suite/demo', suite, async (req, reply) => {
     const person = await suiteAdmin(req, reply);
     if (!person) return reply;
     removeDemo(ctx.db);
@@ -222,14 +246,14 @@ export async function registerSsoRoutes(app: FastifyInstance, ctx: AppContext): 
   });
 
   /** Everything of the organization's own, for moving it to another suite installation (administrators). */
-  app.get('/api/suite/export', async (req, reply) => {
+  app.get('/api/suite/export', suite, async (req, reply) => {
     const person = await suiteAdmin(req, reply, 'Only administrators can export the data');
     if (!person) return reply;
     return exportDocument(ctx);
   });
 
   /** Whether the app can take an import: it has no own records (demo data does not count). Administrators. */
-  app.get('/api/suite/import', async (req, reply) => {
+  app.get('/api/suite/import', suite, async (req, reply) => {
     const person = await suiteAdmin(req, reply, 'Only administrators can import data');
     if (!person) return reply;
     return importStatus(ctx.db);
@@ -243,6 +267,7 @@ export async function registerSsoRoutes(app: FastifyInstance, ctx: AppContext): 
   app.post(
     '/api/suite/import',
     {
+      ...suite,
       bodyLimit: IMPORT_BODY_LIMIT,
       onRequest: async (req, reply) => {
         if (!(await suiteAdmin(req, reply, 'Only administrators can import data'))) return reply;

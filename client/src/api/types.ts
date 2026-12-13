@@ -33,6 +33,25 @@ export interface AuthStatus {
   suiteTasks?: boolean;
   /** Meeting rooms can be booked from Office Booking. */
   suiteBooking?: boolean;
+  /** The suite bar (notification bell and messages) may be shown: ask /api/suite-bar. */
+  suiteBar?: boolean;
+}
+
+/** An administrators' message of the JSP-IT Business Suite, shown as a banner. */
+export interface SuiteBarMessage {
+  id: number;
+  severity: 'info' | 'warning';
+  text: string;
+  link: string | null;
+}
+
+/** The suite bar from /api/suite-bar: the person's unread notifications and the messages. */
+export interface SuiteBarState {
+  unread: number;
+  unreadText: string;
+  complete: boolean;
+  panelUrl: string;
+  messages: SuiteBarMessage[];
 }
 
 export interface MeetingSummary {
