@@ -6,6 +6,35 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+## [0.8.0] - 2026-12-13
+
+### Added
+
+- `GET /api/suite/notifications?since=` for the JSP-IT Business Suite dashboard's bell and notification panel: the
+  person's own open action items due within 3 days (`action_item_due`, warning) and late (`action_item_overdue`,
+  danger, from the day after the due date), and, for editors and administrators with `SUITE_TASK_URLS`, tasks they
+  sent to another app that were done there (`sent_task_done`, not for their own action items). Stable ids, a later
+  time when a due date moves, at most 100 items newest first, labels and titles in Finnish and English, `kinds` per
+  role. Authenticated like the summary; 400 for a `since` that is not an RFC 3339 time.
+- **Suite bar**: with `SUITE_URL` and single sign-on, a bell next to the link back to the dashboard (in the top bar on
+  small screens) shows the person's unread notifications in the suite and opens the dashboard's notification panel,
+  and the suite administrators' messages appear as banners at the top of the page, with the severity in words, "Read
+  more" and "Dismiss". A polite live region tells when the count grows. Both themes meet WCAG AA.
+- `GET /api/suite-bar` and `POST /api/suite-bar/messages/:id/dismiss` for the web client (session cookie, CSRF header
+  for the dismissal); `suiteBar` in `/api/auth/status`. The server asks the dashboard with the person's own access
+  token, waits at most 3 seconds, keeps the answer for a minute per session, checks it (counts, lengths, `http(s)`
+  links, the panel address only under `SUITE_URL`) and answers 204 when there is no bar; the page then shows only the
+  link back to the dashboard, as before.
+- `SUITE_INTERNAL_URL`: the dashboard's address for calls from the server (default `SUITE_URL`).
+
+### Changed
+
+- The person's provider tokens are now kept with a single sign-on session also when only `SUITE_URL` is set (they
+  were kept with `SUITE_TASK_URLS` or `SUITE_BOOKING_URL`), encrypted as before and discarded at sign-out.
+- Starting single sign-on and its callback (120 requests a minute), each suite endpoint (600 a minute) and the suite
+  bar's routes (600 a minute) are rate-limited per client address with @fastify/rate-limit (MIT): 429 with
+  `Retry-After` and the API's usual error body. Password sign-in keeps its own limiter of failed attempts.
+
 ## [0.7.0] - 2026-12-12
 
 ### Added
@@ -142,7 +171,8 @@ First release.
 - Unit, integration and component tests; GitHub Actions CI with lint, type check, tests, build, license check,
   dependency audit and Docker smoke test; tag-triggered release workflow.
 
-[Unreleased]: https://github.com/JSP-IT/meeting-minutes/compare/v0.7.0...HEAD
+[Unreleased]: https://github.com/JSP-IT/meeting-minutes/compare/v0.8.0...HEAD
+[0.8.0]: https://github.com/JSP-IT/meeting-minutes/compare/v0.7.0...v0.8.0
 [0.7.0]: https://github.com/JSP-IT/meeting-minutes/compare/v0.6.0...v0.7.0
 [0.6.0]: https://github.com/JSP-IT/meeting-minutes/compare/v0.5.0...v0.6.0
 [0.5.0]: https://github.com/JSP-IT/meeting-minutes/compare/v0.4.0...v0.5.0
