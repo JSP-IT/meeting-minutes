@@ -1769,6 +1769,31 @@ fieldset:disabled textarea {
 .task-target--disabled {
   cursor: default;
 }
+/* The picker of the other apps' upcoming items: longer lists, so a wider dialog. */
+.modal--wide {
+  width: min(720px, 100%);
+}
+
+/* "From <app>" under an agenda topic that came from another app's upcoming items. */
+.agenda-source {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  margin: 6px 0 0;
+  font-size: 0.875rem;
+  color: var(--muted);
+}
+.agenda-source a {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-weight: 550;
+}
+.agenda-footer-hint {
+  flex-basis: 100%;
+  margin: 0;
+}
 
 /* The meeting room booked from Office Booking, below the meeting's details. */
 .room-booking {

@@ -22,6 +22,8 @@ import { SuiteBookings } from './services/suite-bookings.ts';
 import { registerSuiteBookingRoutes } from './routes/suite-bookings.ts';
 import { SuiteBar } from './services/suite-bar.ts';
 import { registerSuiteBarRoutes } from './routes/suite-bar.ts';
+import { SuiteAgendaTopics } from './services/suite-agenda-topics.ts';
+import { registerSuiteAgendaTopicRoutes } from './routes/suite-agenda-topics.ts';
 import { registerRouteLimits } from './route-limits.ts';
 
 export interface AppDeps {
@@ -51,9 +53,10 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
   const oidc = config.oidc ? new OidcClient(config.oidc) : null;
   const meetings = new MeetingService(db, now, () => localDate(now()));
   // Calling other JSP-IT Business Suite apps and the dashboard needs single sign-on (the person's own token) and a
-  // setting: SUITE_TASK_URLS, SUITE_BOOKING_URL or SUITE_URL (the suite bar). Only then are the tokens kept.
+  // setting: SUITE_TASK_URLS, SUITE_BOOKING_URL, SUITE_AGENDA_URLS or SUITE_URL (the suite bar). Only then are the
+  // tokens kept.
   const suiteCalls =
-    oidc && (config.suiteTaskUrls.length > 0 || config.suiteBookingUrl || config.suiteInternalUrl)
+    oidc && (config.suiteTaskUrls.length > 0 || config.suiteBookingUrl || config.suiteAgendaUrls.length > 0 || config.suiteInternalUrl)
       ? new SuiteCalls({ db, oidc, now, fetch: deps.fetch })
       : null;
   const ctx: AppContext = {
@@ -78,6 +81,10 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
     suiteBar:
       suiteCalls && config.suiteInternalUrl && config.suiteUrl
         ? new SuiteBar({ calls: suiteCalls, url: config.suiteInternalUrl, suiteUrl: config.suiteUrl, now })
+        : null,
+    suiteAgendaTopics:
+      suiteCalls && config.suiteAgendaUrls.length > 0
+        ? new SuiteAgendaTopics({ meetings, calls: suiteCalls, urls: config.suiteAgendaUrls, publicUrl: config.publicUrl ?? '', today: () => localDate(now()) })
         : null,
   };
 
@@ -144,6 +151,7 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
   await registerSuiteTaskRoutes(app, ctx);
   await registerSuiteBookingRoutes(app, ctx);
   await registerSuiteBarRoutes(app, ctx);
+  await registerSuiteAgendaTopicRoutes(app, ctx);
 
   app.all('/api/*', async () => {
     throw new HttpError(404, 'Not found', 'not_found');

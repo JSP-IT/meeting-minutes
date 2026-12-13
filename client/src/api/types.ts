@@ -35,6 +35,8 @@ export interface AuthStatus {
   suiteBooking?: boolean;
   /** The suite bar (notification bell and messages) may be shown: ask /api/suite-bar. */
   suiteBar?: boolean;
+  /** Agenda topics can be added from the other JSP-IT Business Suite apps' upcoming items. */
+  suiteAgenda?: boolean;
 }
 
 /** An administrators' message of the JSP-IT Business Suite, shown as a banner. */
@@ -74,7 +76,45 @@ export interface AgendaItem {
   presenter: string;
   durationMinutes: number | null;
   notes: string;
+  /** The item of another app the topic was added from; null or missing for a topic added by hand. */
+  source?: AgendaSource | null;
 }
+
+/** An item of another JSP-IT Business Suite app's agenda. Text is plain text; `url` is '' without a link. */
+export interface AgendaSource {
+  app: string;
+  appName: string;
+  itemId: string;
+  url: string;
+}
+
+/** An upcoming item of another app in the picker. Text from other apps is plain text. */
+export interface UpcomingItem {
+  id: string;
+  date: string;
+  time: string;
+  allDay: boolean;
+  title: string;
+  detail: string;
+  tone: 'neutral' | 'good' | 'warning' | 'danger';
+  url: string | null;
+  added: boolean;
+}
+
+/** The answer of GET /api/meetings/:id/agenda/suite-items: each configured app's upcoming items. */
+export interface UpcomingItems {
+  signIn: boolean;
+  from: string;
+  to: string;
+  sources: { app: string | null; name: string; state: 'ok' | 'forbidden' | 'unsupported' | 'unavailable'; items: UpcomingItem[] }[];
+}
+
+export type AddTopicState = 'added' | 'already' | 'not_found' | 'sign_in' | 'forbidden' | 'unsupported' | 'unavailable';
+
+/** The answer of POST /api/meetings/:id/agenda/suite-items. */
+export type AddTopicsResult =
+  | { state: 'ok'; signIn: boolean; results: { app: string; id: string; state: AddTopicState }[]; meeting: MeetingDetail }
+  | { state: 'sign_in' };
 
 export interface Participant {
   id?: number;

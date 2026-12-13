@@ -78,6 +78,19 @@ export const roomBookingBody = z.object({
   resource: z.string().regex(/^[A-Za-z0-9_.:-]{1,80}$/, 'Invalid room'),
 });
 
+/** Items of other apps' agendas to add to a meeting's agenda: the app and the item's id in its agenda. */
+export const suiteAgendaItemsBody = z.object({
+  items: z
+    .array(
+      z.object({
+        app: z.string().regex(/^[a-z0-9-]{1,40}$/, 'Invalid app'),
+        id: z.string().regex(/^[A-Za-z0-9_.:-]{1,80}$/, 'Invalid item'),
+      }),
+    )
+    .min(1)
+    .max(50),
+});
+
 export const id = z.coerce.number().int().positive().max(Number.MAX_SAFE_INTEGER);
 export const idParams = z.object({ id });
 

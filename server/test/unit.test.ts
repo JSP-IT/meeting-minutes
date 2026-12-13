@@ -141,7 +141,7 @@ const meeting: MeetingDetail = {
   createdAt: '',
   updatedAt: '',
   roomBooking: null,
-  agenda: [{ id: 10, position: 0, title: 'Finance', presenter: 'Aino', durationMinutes: 20, notes: 'Revenue up.' }],
+  agenda: [{ id: 10, position: 0, title: 'Finance', presenter: 'Aino', durationMinutes: 20, notes: 'Revenue up.', source: null }],
   participants: [{ id: 1, name: 'Aino Virtanen', email: '', role: 'Chair', attendance: 'present', userId: null }],
   decisions: [
     { id: 1, text: 'Approve the budget', agendaItemId: 10, createdAt: '' },

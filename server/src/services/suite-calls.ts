@@ -55,12 +55,45 @@ export const SUITE_APP_NAMES: Record<string, string> = {
   'employee-onboarding': 'Employee Onboarding',
   'quotation-calculator': 'Quotation Calculator',
   'price-list-builder': 'Price List Builder',
+  'business-calendar': 'Business Calendar',
+  'equipment-checkout': 'Equipment Checkout',
+  'handover-log': 'Handover Log',
+  'cashflow-planner': 'Cashflow Planner',
 };
 
-/** A name for a configured app before (or without) its answer: the JSP-IT app its host name names, else the host. */
+/**
+ * The host name of each app in the suite (integration contract, "Host names"): `contracts.SUITE_DOMAIN` in the browser,
+ * and `contracts` inside the Compose network.
+ */
+export const SUITE_HOSTS: Record<string, string> = {
+  'quotation-calculator': 'quotes',
+  'business-checklists': 'checklists',
+  'meeting-minutes': 'meetings',
+  'office-booking': 'booking',
+  'contract-reminder': 'contracts',
+  'document-expiry-tracker': 'documents',
+  'employee-onboarding': 'onboarding',
+  'business-calendar': 'calendar',
+  'price-list-builder': 'pricelists',
+  'equipment-checkout': 'equipment',
+  'handover-log': 'handovers',
+  'cashflow-planner': 'cashflow',
+};
+
+/** The name shown for an app id: the JSP-IT app's name, else the id itself. */
+export function appName(app: string): string {
+  return SUITE_APP_NAMES[app] ?? app;
+}
+
+/**
+ * A name for a configured app before (or without) its answer: the JSP-IT app its host name names (the app's id, or its
+ * host name in the suite such as `contracts`), else the host.
+ */
 export function nameForUrl(baseUrl: string): string {
   const host = new URL(baseUrl).hostname;
-  const id = Object.keys(SUITE_APP_NAMES).find((k) => host === k || host.startsWith(`${k}.`) || host.startsWith(`${k}-`));
+  const id =
+    Object.keys(SUITE_APP_NAMES).find((k) => host === k || host.startsWith(`${k}.`) || host.startsWith(`${k}-`)) ??
+    Object.keys(SUITE_HOSTS).find((k) => host === SUITE_HOSTS[k] || host.startsWith(`${SUITE_HOSTS[k]}.`));
   return id ? SUITE_APP_NAMES[id]! : host;
 }
 

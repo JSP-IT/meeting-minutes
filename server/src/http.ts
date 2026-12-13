@@ -10,6 +10,7 @@ import type { SuiteCalls } from './services/suite-calls.ts';
 import type { SuiteTasks } from './services/suite-tasks.ts';
 import type { SuiteBookings } from './services/suite-bookings.ts';
 import type { SuiteBar } from './services/suite-bar.ts';
+import type { SuiteAgendaTopics } from './services/suite-agenda-topics.ts';
 
 declare module 'fastify' {
   interface FastifyRequest {
@@ -39,6 +40,8 @@ export interface AppContext {
   suiteBookings: SuiteBookings | null;
   /** The suite bar (notification count and messages) from the dashboard; null without SUITE_URL or single sign-on. */
   suiteBar: SuiteBar | null;
+  /** Agenda topics from other apps' upcoming items (SUITE_AGENDA_URLS); null when not configured or without single sign-on. */
+  suiteAgendaTopics: SuiteAgendaTopics | null;
 }
 
 /** Header every state-changing API request must carry. Browsers cannot send it cross-site without CORS. */

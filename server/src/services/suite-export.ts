@@ -113,15 +113,25 @@ const ROWS = {
     attendance,
     user: userRef,
   }),
-  agendaItems: z.object({
-    id: rowId,
-    meetingId: rowId,
-    position,
-    title: requiredStr(300),
-    presenter: str(120),
-    durationMinutes: minutes,
-    notes: str(20_000),
-  }),
+  agendaItems: z
+    .object({
+      id: rowId,
+      meetingId: rowId,
+      position,
+      title: requiredStr(300),
+      presenter: str(120),
+      durationMinutes: minutes,
+      notes: str(20_000),
+      // The item of another suite app the topic was added from (since version 0.9.0; older documents have none).
+      sourceApp: z.string().regex(/^([a-z0-9-]{1,40})?$/).default(''),
+      sourceAppName: str(200).default(''),
+      sourceItemId: z.string().regex(/^([A-Za-z0-9_.:-]{1,80})?$/).default(''),
+      sourceUrl: z.string().refine(isLinkOrEmpty, 'Expected an http or https address').default(''),
+    })
+    .refine((a) => (a.sourceApp === '') === (a.sourceItemId === '') && (a.sourceApp !== '' || (a.sourceAppName === '' && a.sourceUrl === '')), {
+      message: 'A source needs both the app and the item, and nothing without them',
+      path: ['sourceApp'],
+    }),
   decisions: z.object({
     id: rowId,
     meetingId: rowId,
@@ -269,6 +279,10 @@ const TABLES: { key: TableKey; table: string; order: string; keyOf: (row: Row) =
       { col: 'presenter', key: 'presenter' },
       { col: 'duration_minutes', key: 'durationMinutes' },
       { col: 'notes', key: 'notes' },
+      { col: 'source_app', key: 'sourceApp' },
+      { col: 'source_app_name', key: 'sourceAppName' },
+      { col: 'source_item_id', key: 'sourceItemId' },
+      { col: 'source_url', key: 'sourceUrl' },
     ],
   },
   {
@@ -353,6 +367,7 @@ type Counts = Partial<Record<(typeof COUNTED)[number], number>>;
 
 /** Stored absolute addresses that point to suite apps, rewritten by `urlRewrites`. */
 const URL_FIELDS: { key: TableKey; field: string }[] = [
+  { key: 'agendaItems', field: 'sourceUrl' },
   { key: 'actionItemTasks', field: 'taskUrl' },
   { key: 'meetingBookings', field: 'bookingUrl' },
 ];
@@ -565,6 +580,14 @@ function checkReferences(doc: z.output<typeof documentSchema>): void {
         if (f.ref && !keys[f.ref].has(String(v))) throw invalid(`document.data.${t.key}.${i}.${f.key}: No ${f.ref} with id ${String(v)}`);
       }
     }
+  }
+  // The same item of another app is on a meeting's agenda at most once.
+  const sources = new Set<string>();
+  for (const [i, a] of data.agendaItems.entries()) {
+    if (a.sourceApp === '') continue;
+    const key = `${a.meetingId as number} ${a.sourceApp as string} ${a.sourceItemId as string}`;
+    if (sources.has(key)) throw invalid(`document.data.agendaItems.${i}.sourceItemId: The item is on the meeting's agenda twice`);
+    sources.add(key);
   }
   // A decision or action item belongs to an agenda item of its own meeting.
   const meetingOfAgendaItem = new Map(data.agendaItems.map((a) => [a.id as number, a.meetingId as number]));

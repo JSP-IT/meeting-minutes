@@ -99,13 +99,26 @@ interface DemoMeeting {
   template?: number;
   createdBy?: PersonKey;
   people: [PersonKey, Attendance, string?][];
-  /** Title, presenter, minutes, notes. Without it, a meeting made from a template gets the template's agenda. */
-  agenda?: [string, PersonKey | null, number | null, string][];
+  /**
+   * Title, presenter, minutes, notes and, for a topic added from another app's agenda, its source. Without it, a
+   * meeting made from a template gets the template's agenda.
+   */
+  agenda?: [string, PersonKey | null, number | null, string, DemoSource?][];
   /** Notes for the template's agenda items, by position. */
   agendaNotes?: string[];
   /** Text and the index of the agenda item. */
   decisions?: [string, number | null][];
   actions?: DemoAction[];
+}
+
+/**
+ * An item of another app's agenda that a demo topic was added from. It has no link: the demo cannot know the other
+ * app's address, and the topic works without that app.
+ */
+interface DemoSource {
+  app: string;
+  appName: string;
+  itemId: string;
 }
 
 interface DemoTemplate {
@@ -390,6 +403,14 @@ function content(lang: Lang): { organization: string; templates: DemoTemplate[];
       people: [['me', 'invited'], ['juha', 'invited'], ['pekka', 'invited', contact]],
       agenda: [
         [t('Nykyisen sopimuksen tilanne', 'Status of the current contract'), 'juha', 15, ''],
+        // A topic added from Contract Reminder's upcoming deadlines ("Add from other apps").
+        [
+          t(`Sopimus päättyy: ${customerOf} verkkokaupan ylläpito`, `Contract ends: ${customer} web shop maintenance`),
+          'juha',
+          10,
+          '',
+          { app: 'contract-reminder', appName: 'Contract Reminder', itemId: 'deadline:demo-web-shop:expiry' },
+        ],
         [t('Jatkosopimuksen sisältö ja hinnoittelu', 'Scope and pricing of the renewal'), 'me', 30, ''],
         [t('Seuraavat askeleet', 'Next steps'), null, 15, ''],
       ],
@@ -520,8 +541,9 @@ function insertDemo(db: Db, caller: SessionUser, lang: Lang, tz: string, now: Da
      VALUES (?, ?, ?, ?, ?, ?, ?, 1)`,
   );
   const insertAgenda = db.prepare(
-    `INSERT INTO agenda_items (meeting_id, position, title, presenter, duration_minutes, notes, demo)
-     VALUES (?, ?, ?, ?, ?, ?, 1)`,
+    `INSERT INTO agenda_items (meeting_id, position, title, presenter, duration_minutes, notes, source_app, source_app_name,
+       source_item_id, demo)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 1)`,
   );
   const insertDecision = db.prepare(
     'INSERT INTO decisions (meeting_id, agenda_item_id, position, text, created_at, demo) VALUES (?, ?, ?, ?, ?, 1)',
@@ -569,11 +591,14 @@ function insertDemo(db: Db, caller: SessionUser, lang: Lang, tz: string, now: Da
       insertParticipant.run(meetingId, i, nameOf(key), emails.get(key) ?? '', role ?? titleOf(key), attendance, userIds.get(key) ?? null),
     );
 
-    type AgendaRow = [string, PersonKey | null, number | null, string];
+    type AgendaRow = [string, PersonKey | null, number | null, string, DemoSource?];
     const fromTemplate = m.template === undefined ? [] : c.templates[m.template]!.agenda;
     const agenda: AgendaRow[] = m.agenda ?? fromTemplate.map(([title, minutes], i): AgendaRow => [title, null, minutes, m.agendaNotes?.[i] ?? '']);
-    const agendaIds = agenda.map(([title, presenter, minutes, notes], i) =>
-      Number(insertAgenda.run(meetingId, i, title, presenter ? nameOf(presenter) : '', minutes, notes).lastInsertRowid),
+    const agendaIds = agenda.map(([title, presenter, minutes, notes, source], i) =>
+      Number(
+        insertAgenda.run(meetingId, i, title, presenter ? nameOf(presenter) : '', minutes, notes, source?.app ?? '', source?.appName ?? '', source?.itemId ?? '')
+          .lastInsertRowid,
+      ),
     );
     const agendaId = (i: number | null | undefined) => (i === null || i === undefined ? null : (agendaIds[i] ?? null));
 
