@@ -6,6 +6,30 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+## [0.9.0] - 2026-12-13
+
+### Added
+
+- **Agenda topics from other apps**: with `SUITE_AGENDA_URLS` and single sign-on, editors open "Add from other apps"
+  on a meeting's agenda and pick from the other JSP-IT Business Suite apps' upcoming items (contract deadlines,
+  document renewals, loans, handover follow-ups and so on) from today to two weeks after the meeting, grouped by app
+  with each item's date and detail. The picked items become topics at the end of the agenda with their title and a
+  link "From <app>" to the item. Finnish and English, both themes meet WCAG AA.
+- The server asks the other apps' `GET /api/suite/agenda` in parallel with the person's own access token (5 seconds
+  each), checks every answer (contract 1, ids, times in the range, lengths, plain text) and keeps a link only when it
+  is `http(s)` under that app's own address. An app that is down, refuses or has no agenda endpoint never hides the
+  others; the picker names the apps it could not reach and asks the person to sign in again when needed. This app's
+  own agenda is left out.
+- A meeting has the same item at most once: a topic keeps the app and the item's id, the picker shows items already
+  on the agenda as added, and adding is checked again on the server, which takes the title and link from the app's
+  answer, never from the browser.
+- `GET`/`POST /api/meetings/:id/agenda/suite-items` for the web client, `suiteAgenda` in `/api/auth/status` and
+  `source` on agenda items. Duplicating a meeting copies the sources.
+- The suite export and import keep a topic's source (`sourceApp`, `sourceAppName`, `sourceItemId`, `sourceUrl`, the
+  link rewritten by `urlRewrites`). Documents from version 0.8.0 or earlier import as before.
+- The demo data has one topic from Contract Reminder, without a link, so that it works without the other app.
+- Database migration 007 adds the source columns to agenda items.
+
 ## [0.8.0] - 2026-12-13
 
 ### Added
@@ -171,7 +195,8 @@ First release.
 - Unit, integration and component tests; GitHub Actions CI with lint, type check, tests, build, license check,
   dependency audit and Docker smoke test; tag-triggered release workflow.
 
-[Unreleased]: https://github.com/JSP-IT/meeting-minutes/compare/v0.8.0...HEAD
+[Unreleased]: https://github.com/JSP-IT/meeting-minutes/compare/v0.9.0...HEAD
+[0.9.0]: https://github.com/JSP-IT/meeting-minutes/compare/v0.8.0...v0.9.0
 [0.8.0]: https://github.com/JSP-IT/meeting-minutes/compare/v0.7.0...v0.8.0
 [0.7.0]: https://github.com/JSP-IT/meeting-minutes/compare/v0.6.0...v0.7.0
 [0.6.0]: https://github.com/JSP-IT/meeting-minutes/compare/v0.5.0...v0.6.0
