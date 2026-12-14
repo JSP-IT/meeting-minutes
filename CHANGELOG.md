@@ -6,6 +6,14 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+### Fixed
+
+- The other apps of JSP-IT Business Suite are named by their English product names in every language, as in the
+  suite and the other apps: in Finnish the "Lähetä tehtäväksi" dialog no longer named Employee Onboarding
+  "Perehdytys" (the name the app answered with in Finnish). The same applies to where an action item was sent, the
+  sources of agenda topics and the suite notifications about tasks done in other apps, also for names stored by
+  earlier versions.
+
 ## [0.9.0] - 2026-12-13
 
 ### Added

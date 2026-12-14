@@ -1,6 +1,7 @@
 import type { z } from 'zod';
 import { transaction, type Db } from '../db/database.ts';
 import { actionState, addDays, type ActionState } from './dates.ts';
+import { appName } from './suite-calls.ts';
 import type {
   actionBody,
   actionPatchBody,
@@ -334,7 +335,7 @@ export class MeetingService {
       presenter: a.presenter,
       durationMinutes: a.duration_minutes,
       notes: a.notes,
-      source: a.source_app ? { app: a.source_app, appName: a.source_app_name, itemId: a.source_item_id, url: a.source_url } : null,
+      source: a.source_app ? { app: a.source_app, appName: appName(a.source_app, a.source_app_name), itemId: a.source_item_id, url: a.source_url } : null,
     }));
     const participants = (
       this.db.prepare('SELECT * FROM participants WHERE meeting_id = ? ORDER BY position, id').all(id) as {
@@ -751,6 +752,8 @@ export class MeetingService {
     for (const { actionId, ...task } of rows) {
       byId.get(actionId)?.sentTasks.push({
         ...task,
+        // Names stored by earlier versions may be translated; suite apps are named by their product names.
+        appName: appName(task.app, task.appName),
         sentBy: task.sentBy ?? null,
         status: task.status || null,
         doneAt: task.status === 'done' ? (task.doneAt ?? null) : null,
@@ -984,7 +987,7 @@ export class MeetingService {
           ORDER BY t.task_done_at DESC, a.id DESC LIMIT ?`,
       )
       .all(userId, range.doneFrom, range.doneTo, userId, limit) as unknown as (SuiteActionRow & { app: string; appName: string; doneAt: string })[];
-    return { due, sentDone };
+    return { due, sentDone: sentDone.map((t) => ({ ...t, appName: appName(t.app, t.appName) })) };
   }
 
   recentDecisions(limit: number): { id: number; text: string; meetingId: number; meetingTitle: string; meetingDate: string }[] {

@@ -5,7 +5,7 @@
 import type { Db } from '../db/database.ts';
 import { formatDate, type Lang } from '../export/labels.ts';
 import type { ActionItem, MeetingService } from './meetings.ts';
-import { isHttpUrl, nameForUrl, type CallState, type SuiteCalls } from './suite-calls.ts';
+import { appName, isHttpUrl, nameForUrl, type CallState, type SuiteCalls } from './suite-calls.ts';
 import { APP_ID } from './suite-summary.ts';
 
 /** Ids of apps and of targets, as the contract defines them. */
@@ -60,7 +60,8 @@ export function shorten(text: string, max: number): string {
 export function parseTargets(body: unknown): { app: string; name: string; targets: TaskTarget[] } | null {
   if (!isRecord(body) || body.contract !== 1 || typeof body.app !== 'string' || !APP_ID_PATTERN.test(body.app)) return null;
   if (!Array.isArray(body.targets)) return null;
-  const name = plainText(body.name, 100) || nameForUrl(`http://${body.app}`);
+  // A suite app is named by its English product name in every language, not by the (translated) name it answers with.
+  const name = appName(body.app, plainText(body.name, 100) || nameForUrl(`http://${body.app}`));
   const targets: TaskTarget[] = [];
   const seen = new Set<string>();
   for (const t of body.targets.slice(0, MAX_TARGETS)) {
