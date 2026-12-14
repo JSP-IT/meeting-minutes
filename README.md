@@ -93,10 +93,10 @@ Ready-made images for `linux/amd64` and `linux/arm64` are published with each re
 `ghcr.io/jsp-it/meeting-minutes:<version>` (for example `0.6.0`, or `0.6` for the latest 0.6 release).
 
 To try it with sample data instead (three demo users, templates and meetings), load it before creating any
-account:
+account (`--lang fi` loads the Finnish version):
 
 ```bash
-docker compose exec meeting-minutes node dist/seed-cli.js
+docker compose exec meeting-minutes node dist/seed-cli.js --lang en
 ```
 
 ### From source (Node.js 24 or later)
@@ -104,7 +104,7 @@ docker compose exec meeting-minutes node dist/seed-cli.js
 ```bash
 npm ci
 npm run build
-npm run seed     # optional: sample data, see below
+npm run seed     # optional: sample data, see below (npm run seed -- --lang fi for Finnish)
 npm start        # http://127.0.0.1:3000
 ```
 
@@ -122,11 +122,13 @@ cd server && NODE_ENV=production COOKIE_SECURE=false node dist/index.js
 ### Sample data
 
 `npm run seed` loads a fictional facility-services company with templates, past meetings (with minutes, decisions
-and completed, open and overdue action items) and upcoming meetings. Dates are relative to today.
+and completed, open and overdue action items) and upcoming meetings. Dates are relative to today. With `--lang fi`
+(or `SEED_LANG=fi`) the same templates, meetings, decisions and action items are in Finnish and all sample accounts
+use the Finnish interface; the management team's monthly meeting is in Finnish in both versions.
 
 | Account | Password | Role |
 |---|---|---|
-| `admin@example.com` | `admin-demo-2026` | Administrator (Finnish UI) |
+| `admin@example.com` | `admin-demo-2026` | Administrator (Finnish UI also with the English sample data) |
 | `editor@example.com` | `editor-demo-2026` | Editor |
 | `viewer@example.com` | `viewer-demo-2026` | Viewer |
 
@@ -521,7 +523,10 @@ npm run licenses   # production dependency license check
   app) against a fake OpenID Connect provider that runs inside the tests (no network access).
 - Client tests (`client/test`): translations, accessible components and page behaviour with a mocked API.
 - Screenshots: `npm run seed && npm start`, then `node scripts/screenshots.mjs http://localhost:3000` (uses an
-  installed Edge or Chrome through `playwright-core`).
+  installed Edge or Chrome through `playwright-core`). Give a second instance seeded with `--lang fi` (its own
+  `DATABASE_PATH` and `PORT`) as a second address to also take the Finnish set into `docs/screenshots/fi/` with
+  the same file names and the Finnish dark-theme images, for example
+  `node scripts/screenshots.mjs http://localhost:3000 http://localhost:3001`.
 
 Contributions are welcome. See [CONTRIBUTING.md](CONTRIBUTING.md).
 

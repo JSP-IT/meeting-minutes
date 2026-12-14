@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { ADMIN, Client, makeApp, setupAdmin, userClient } from './helpers.ts';
-import { seed, SAMPLE_USERS } from '../src/seed.ts';
+import { seed, seedLang, SAMPLE_USERS } from '../src/seed.ts';
 
 const newMeeting = { title: 'Weekly team meeting', meetingDate: '2026-06-12', startTime: '09:00', endTime: '10:00', location: 'Room 1' };
 
@@ -316,6 +316,39 @@ describe('sample data', () => {
     expect(dash.stats.overdue).toBeGreaterThanOrEqual(1);
     expect((await c.get('/api/templates')).json()).toHaveLength(4);
     await expect(seed(db, clock.now)).rejects.toThrow(/already has users/);
+  });
+
+  it('seeds the same data in Finnish with --lang fi', async () => {
+    const en = await makeApp();
+    const fi = await makeApp();
+    await seed(en.db, en.clock.now, { lang: 'en' });
+    await seed(fi.db, fi.clock.now, { lang: 'fi' });
+    // The same meetings, agenda items, decisions, action items and participants, with the same dates and states.
+    const shape = (db: typeof en.db) => ({
+      meetings: db.prepare('SELECT meeting_date, start_time, end_time, status, archived_at IS NOT NULL AS archived FROM meetings ORDER BY id').all(),
+      agenda: db.prepare('SELECT meeting_id, duration_minutes, presenter FROM agenda_items ORDER BY id').all(),
+      decisions: db.prepare('SELECT meeting_id, agenda_item_id FROM decisions ORDER BY id').all(),
+      actions: db.prepare('SELECT meeting_id, assignee_name, due_date, status FROM action_items ORDER BY id').all(),
+      participants: db.prepare('SELECT meeting_id, name, attendance FROM participants ORDER BY id').all(),
+      templates: db.prepare('SELECT duration_minutes FROM templates ORDER BY id').all(),
+    });
+    expect(shape(fi.db)).toEqual(shape(en.db));
+    const titles = (db: typeof en.db) => (db.prepare('SELECT title FROM meetings ORDER BY id').all() as { title: string }[]).map((m) => m.title);
+    expect(titles(en.db)[0]).toBe('Weekly team meeting');
+    expect(titles(fi.db)[0]).toBe('Tiimin viikkopalaveri');
+    expect(titles(fi.db).filter((t, i) => t === titles(en.db)[i])).toEqual(['Johtoryhmän kuukausipalaveri']);
+    const locales = (db: typeof en.db) => (db.prepare('SELECT locale FROM users ORDER BY id').all() as { locale: string }[]).map((u) => u.locale);
+    expect(locales(en.db)).toEqual(['fi', 'en', 'en']);
+    expect(locales(fi.db)).toEqual(['fi', 'fi', 'fi']);
+  });
+
+  it('takes the language from --lang, then SEED_LANG, else English', () => {
+    expect(seedLang([])).toBe('en');
+    expect(seedLang([], 'fi')).toBe('fi');
+    expect(seedLang(['--lang', 'fi'])).toBe('fi');
+    expect(seedLang(['--force', '--lang', 'en'], 'fi')).toBe('en');
+    expect(() => seedLang(['--lang', 'sv'])).toThrow(/--lang must be/);
+    expect(() => seedLang([], 'de')).toThrow(/--lang must be/);
   });
 });
 
