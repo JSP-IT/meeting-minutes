@@ -6,6 +6,19 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+### Added
+
+- Finnish sample data: `seed-cli --lang fi` (or `SEED_LANG=fi`; `npm run seed -- --lang fi` from source) loads the
+  same templates, meetings, agenda items, decisions and action items as the English sample data, with the same
+  dates, people and states, in Finnish, and gives the sample accounts the Finnish interface. Without the option the
+  sample data stays English.
+- Finnish versions of the screenshots in `docs/screenshots/fi/`, taken by the screenshot script from an instance
+  with the Finnish sample data.
+
+### Changed
+
+- The README's Finnish screenshots (dark theme) show the Finnish sample data instead of the English one.
+
 ### Fixed
 
 - The other apps of JSP-IT Business Suite are named by their English product names in every language, as in the

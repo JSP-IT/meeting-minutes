@@ -1,9 +1,11 @@
 /**
  * Loads sample data into an empty database: three users, four templates and a set of meetings with
  * agendas, decisions and action items. Dates are relative to today, so the dashboard always shows
- * upcoming meetings and overdue actions.
+ * upcoming meetings and overdue actions. The English and Finnish versions are the same data in two
+ * languages; the management team's monthly meeting is in Finnish in both.
  *
- *   npm run seed                     # uses DATABASE_PATH (default ./data/meeting-minutes.db)
+ *   npm run seed                     # English, uses DATABASE_PATH (default ./data/meeting-minutes.db)
+ *   npm run seed -- --lang fi        # Finnish sample data (or SEED_LANG=fi)
  *   npm run seed -- --force          # also when users already exist (adds sample meetings only)
  *
  * The command-line entry point is seed-cli.ts.
@@ -18,13 +20,27 @@ import { hashPassword } from './auth/password.ts';
 import { addDays, localDate } from './services/dates.ts';
 import { MeetingService, TemplateService } from './services/meetings.ts';
 
+export type SeedLang = 'en' | 'fi';
+
+/** The language of the sample data from `--lang en|fi`, else SEED_LANG, else English. */
+export function seedLang(args: readonly string[], env?: string): SeedLang {
+  const i = args.indexOf('--lang');
+  const lang = i >= 0 ? args[i + 1] : env || 'en';
+  if (lang !== 'en' && lang !== 'fi') throw new Error('--lang must be "en" or "fi"');
+  return lang;
+}
+
+/** The sample accounts. `locale` is the interface language of the English sample data; with Finnish data all use Finnish. */
 export const SAMPLE_USERS = [
   { email: 'admin@example.com', name: 'Aino Virtanen', password: 'admin-demo-2026', role: 'admin', locale: 'fi' },
   { email: 'editor@example.com', name: 'Mikko Laine', password: 'editor-demo-2026', role: 'editor', locale: 'en' },
   { email: 'viewer@example.com', name: 'Sara Nieminen', password: 'viewer-demo-2026', role: 'viewer', locale: 'en' },
 ] as const;
 
-export async function seed(db: Db, now = new Date(), opts: { force?: boolean } = {}): Promise<void> {
+export async function seed(db: Db, now = new Date(), opts: { force?: boolean; lang?: SeedLang } = {}): Promise<void> {
+  const lang = opts.lang ?? 'en';
+  /** The English or the Finnish text. */
+  const L = (en: string, fi: string) => (lang === 'fi' ? fi : en);
   const { n } = db.prepare('SELECT COUNT(*) AS n FROM users').get() as { n: number };
   if (n > 0 && !opts.force) throw new Error('Database already has users. Use --force to add sample meetings anyway.');
   const ts = now.toISOString();
@@ -38,7 +54,7 @@ export async function seed(db: Db, now = new Date(), opts: { force?: boolean } =
       SAMPLE_USERS.forEach((u, i) => {
         const r = db
           .prepare('INSERT INTO users (email, name, password_hash, role, locale, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)')
-          .run(u.email, u.name, hashes[i]!, u.role, u.locale, ts, ts);
+          .run(u.email, u.name, hashes[i]!, u.role, lang === 'fi' ? 'fi' : u.locale, ts, ts);
         userIds.push(Number(r.lastInsertRowid));
       });
       db.prepare("INSERT OR REPLACE INTO settings (key, value) VALUES ('organizationName', ?)").run('Pohjola Facility Services Oy');
@@ -50,48 +66,55 @@ export async function seed(db: Db, now = new Date(), opts: { force?: boolean } =
     const meetings = new MeetingService(db, clock, () => today);
     const templates = new TemplateService(db, clock);
 
+    const roomKuusi = L('Meeting room Kuusi / Teams', 'Neuvotteluhuone Kuusi / Teams');
+    const boardRoom = L('Head office, board room', 'Pääkonttori, hallitushuone');
+    const weeklyTitle = L('Weekly team meeting', 'Tiimin viikkopalaveri');
+    const weeklyDescription = L('Weekly operational check-in.', 'Viikoittainen operatiivinen tilannekatsaus.');
+
     const weekly = templates.save({
-      name: 'Weekly team meeting',
-      description: 'Short operational check-in for the service team.',
-      defaultTitle: 'Weekly team meeting',
-      defaultLocation: 'Meeting room Kuusi / Teams',
+      name: weeklyTitle,
+      description: L('Short operational check-in for the service team.', 'Palvelutiimin lyhyt operatiivinen tilannekatsaus.'),
+      defaultTitle: weeklyTitle,
+      defaultLocation: roomKuusi,
       durationMinutes: 45,
       agenda: [
-        { title: 'Opening and previous action items', durationMinutes: 5 },
-        { title: 'Customer situation and open service requests', durationMinutes: 15 },
-        { title: 'Staffing and schedules for the coming week', durationMinutes: 10 },
-        { title: 'Safety observations', durationMinutes: 5 },
-        { title: 'Any other business', durationMinutes: 10 },
+        { title: L('Opening and previous action items', 'Avaus ja edellisen kokouksen toimenpiteet'), durationMinutes: 5 },
+        { title: L('Customer situation and open service requests', 'Asiakastilanne ja avoimet palvelupyynnöt'), durationMinutes: 15 },
+        { title: L('Staffing and schedules for the coming week', 'Henkilöstö ja tulevan viikon vuorot'), durationMinutes: 10 },
+        { title: L('Safety observations', 'Turvallisuushavainnot'), durationMinutes: 5 },
+        { title: L('Any other business', 'Muut asiat'), durationMinutes: 10 },
       ],
     });
     templates.save({
-      name: 'Board meeting',
-      description: 'Formal board meeting with quorum, minutes approval and decisions.',
-      defaultTitle: 'Board meeting',
-      defaultLocation: 'Head office, board room',
+      name: L('Board meeting', 'Hallituksen kokous'),
+      description: L('Formal board meeting with quorum, minutes approval and decisions.',
+        'Hallituksen virallinen kokous: päätösvaltaisuus, pöytäkirjan hyväksyminen ja päätökset.'),
+      defaultTitle: L('Board meeting', 'Hallituksen kokous'),
+      defaultLocation: boardRoom,
       durationMinutes: 120,
       agenda: [
-        { title: 'Opening of the meeting', durationMinutes: 5 },
-        { title: 'Legality and quorum', durationMinutes: 5 },
-        { title: 'Approval of the agenda', durationMinutes: 5 },
-        { title: 'Approval of previous minutes', durationMinutes: 5 },
-        { title: 'Managing director’s review', durationMinutes: 30 },
-        { title: 'Financial report', durationMinutes: 30 },
-        { title: 'Other matters', durationMinutes: 20 },
-        { title: 'Closing of the meeting', durationMinutes: 5 },
+        { title: L('Opening of the meeting', 'Kokouksen avaus'), durationMinutes: 5 },
+        { title: L('Legality and quorum', 'Laillisuus ja päätösvaltaisuus'), durationMinutes: 5 },
+        { title: L('Approval of the agenda', 'Esityslistan hyväksyminen'), durationMinutes: 5 },
+        { title: L('Approval of previous minutes', 'Edellisen pöytäkirjan hyväksyminen'), durationMinutes: 5 },
+        { title: L('Managing director’s review', 'Toimitusjohtajan katsaus'), durationMinutes: 30 },
+        { title: L('Financial report', 'Taloudellinen katsaus'), durationMinutes: 30 },
+        { title: L('Other matters', 'Muut asiat'), durationMinutes: 20 },
+        { title: L('Closing of the meeting', 'Kokouksen päättäminen'), durationMinutes: 5 },
       ],
     });
     const steering = templates.save({
-      name: 'Project steering group',
-      description: 'Monthly status, risks and decisions for a customer project.',
-      defaultTitle: 'Steering group',
+      name: L('Project steering group', 'Projektin ohjausryhmä'),
+      description: L('Monthly status, risks and decisions for a customer project.',
+        'Asiakasprojektin kuukausittainen tilanne, riskit ja päätökset.'),
+      defaultTitle: L('Steering group', 'Ohjausryhmä'),
       defaultLocation: 'Teams',
       durationMinutes: 60,
       agenda: [
-        { title: 'Project status and milestones', durationMinutes: 15 },
-        { title: 'Budget and resourcing', durationMinutes: 15 },
-        { title: 'Risks and issues', durationMinutes: 15 },
-        { title: 'Decisions needed', durationMinutes: 15 },
+        { title: L('Project status and milestones', 'Projektin tilanne ja välitavoitteet'), durationMinutes: 15 },
+        { title: L('Budget and resourcing', 'Budjetti ja resurssit'), durationMinutes: 15 },
+        { title: L('Risks and issues', 'Riskit ja ongelmat'), durationMinutes: 15 },
+        { title: L('Decisions needed', 'Tarvittavat päätökset'), durationMinutes: 15 },
       ],
     });
     templates.save({
@@ -109,73 +132,87 @@ export async function seed(db: Db, now = new Date(), opts: { force?: boolean } =
       ],
     });
 
+    const chair = L('Chair', 'Puheenjohtaja');
+    const secretary = L('Secretary', 'Sihteeri');
     const team = [
-      { name: 'Aino Virtanen', email: 'admin@example.com', role: 'Chair', userId: aino },
-      { name: 'Mikko Laine', email: 'editor@example.com', role: 'Secretary', userId: mikko },
-      { name: 'Sara Nieminen', email: 'viewer@example.com', role: 'Service manager', userId: sara },
-      { name: 'Jussi Koskinen', email: '', role: 'Site supervisor', userId: null },
+      { name: 'Aino Virtanen', email: 'admin@example.com', role: chair, userId: aino },
+      { name: 'Mikko Laine', email: 'editor@example.com', role: secretary, userId: mikko },
+      { name: 'Sara Nieminen', email: 'viewer@example.com', role: L('Service manager', 'Palvelupäällikkö'), userId: sara },
+      { name: 'Jussi Koskinen', email: '', role: L('Site supervisor', 'Kohde-esimies'), userId: null },
     ];
 
     // 1. Weekly meeting two weeks ago: held, actions done and one overdue.
     const m1 = meetings.create(
-      { title: 'Weekly team meeting', meetingDate: day(-14), startTime: '09:00', endTime: '09:45', location: 'Meeting room Kuusi / Teams',
-        description: 'Weekly operational check-in.', notes: '', status: 'held', templateId: weekly.id },
+      { title: weeklyTitle, meetingDate: day(-14), startTime: '09:00', endTime: '09:45', location: roomKuusi,
+        description: weeklyDescription, notes: '', status: 'held', templateId: weekly.id },
       aino,
     );
     const a1 = meetings.get(m1.id).agenda;
     meetings.setAgenda(m1.id, a1.map((a, i) => ({ id: a.id, title: a.title, presenter: i === 1 ? 'Sara Nieminen' : 'Aino Virtanen',
       durationMinutes: a.durationMinutes, notes: [
-        'All action items from the previous meeting were completed.',
-        'Two new service requests from Kauppakeskus Pohjola; one escalated cleaning complaint was resolved on Monday.',
-        'Summer vacation schedule draft reviewed. Two shifts in week 27 are still uncovered.',
-        'A wet floor near the loading dock without a warning sign was reported.',
-        'No other business.',
+        L('All action items from the previous meeting were completed.', 'Kaikki edellisen kokouksen toimenpiteet on tehty.'),
+        L('Two new service requests from Kauppakeskus Pohjola; one escalated cleaning complaint was resolved on Monday.',
+          'Kaksi uutta palvelupyyntöä Kauppakeskus Pohjolasta; yksi eskaloitunut siivousreklamaatio ratkaistiin maanantaina.'),
+        L('Summer vacation schedule draft reviewed. Two shifts in week 27 are still uncovered.',
+          'Kesälomasuunnitelman luonnos käytiin läpi. Viikolla 27 kaksi vuoroa on vielä täyttämättä.'),
+        L('A wet floor near the loading dock without a warning sign was reported.',
+          'Lastauslaiturin lähellä havaittiin märkä lattia ilman varoituskylttiä.'),
+        L('No other business.', 'Ei muita asioita.'),
       ][i] ?? '' })));
     meetings.setParticipants(m1.id, team.map((p) => ({ ...p, attendance: p.name === 'Jussi Koskinen' ? 'excused' : 'present' })));
     const agenda1 = meetings.get(m1.id).agenda;
     meetings.setDecisions(m1.id, [
-      { text: 'Warning signs will be stored at every loading dock from now on.', agendaItemId: agenda1[3]!.id },
-      { text: 'Week 27 open shifts will be offered to part-time staff first.', agendaItemId: agenda1[2]!.id },
+      { text: L('Warning signs will be stored at every loading dock from now on.',
+        'Jatkossa jokaisella lastauslaiturilla säilytetään varoituskylttejä.'), agendaItemId: agenda1[3]!.id },
+      { text: L('Week 27 open shifts will be offered to part-time staff first.',
+        'Viikon 27 avoimet vuorot tarjotaan ensin osa-aikaisille.'), agendaItemId: agenda1[2]!.id },
     ]);
-    meetings.createAction(m1.id, { title: 'Order four additional wet-floor warning signs', description: '', assigneeName: 'Mikko Laine',
-      assigneeUserId: mikko, dueDate: day(-10), status: 'done', agendaItemId: agenda1[3]!.id });
-    meetings.createAction(m1.id, { title: 'Publish the summer vacation schedule', description: 'Share the final schedule in the staff channel.',
+    meetings.createAction(m1.id, { title: L('Order four additional wet-floor warning signs', 'Tilaa neljä lisävaroituskylttiä märästä lattiasta'),
+      description: '', assigneeName: 'Mikko Laine', assigneeUserId: mikko, dueDate: day(-10), status: 'done', agendaItemId: agenda1[3]!.id });
+    meetings.createAction(m1.id, { title: L('Publish the summer vacation schedule', 'Julkaise kesälomasuunnitelma'),
+      description: L('Share the final schedule in the staff channel.', 'Jaa lopullinen suunnitelma henkilöstön kanavalla.'),
       assigneeName: 'Sara Nieminen', assigneeUserId: sara, dueDate: day(-3), status: 'in_progress', agendaItemId: agenda1[2]!.id });
 
     // 2. Steering group last week: held, decisions and open actions.
     const m2 = meetings.create(
-      { title: 'Steering group: Kauppakeskus Pohjola cleaning contract', meetingDate: day(-6), startTime: '13:00', endTime: '14:00',
-        location: 'Teams', description: 'Monthly steering group for the shopping centre cleaning contract.',
-        notes: 'The customer representative thanked the team for the quick response to the escalation in week 18.',
+      { title: L('Steering group: Kauppakeskus Pohjola cleaning contract', 'Ohjausryhmä: Kauppakeskus Pohjolan siivoussopimus'),
+        meetingDate: day(-6), startTime: '13:00', endTime: '14:00', location: 'Teams',
+        description: L('Monthly steering group for the shopping centre cleaning contract.', 'Kauppakeskuksen siivoussopimuksen kuukausittainen ohjausryhmä.'),
+        notes: L('The customer representative thanked the team for the quick response to the escalation in week 18.',
+          'Asiakkaan edustaja kiitti tiimiä nopeasta reagoinnista viikon 18 eskalaatioon.'),
         status: 'held', templateId: steering.id },
       aino,
     );
     const a2 = meetings.get(m2.id).agenda;
     meetings.setAgenda(m2.id, a2.map((a, i) => ({ id: a.id, title: a.title, presenter: 'Aino Virtanen', durationMinutes: a.durationMinutes,
       notes: [
-        'Floor maintenance milestone completed on schedule. Window cleaning is one week behind due to weather.',
-        'Material costs are 4 % over budget. Labour is on budget.',
-        'Risk: the lift renovation in June limits access to the second floor.',
-        'Proposal to move window cleaning to night shifts during June.',
+        L('Floor maintenance milestone completed on schedule. Window cleaning is one week behind due to weather.',
+          'Lattianhoidon välitavoite valmistui aikataulussa. Ikkunanpesu on viikon myöhässä sään vuoksi.'),
+        L('Material costs are 4 % over budget. Labour is on budget.', 'Materiaalikulut ylittävät budjetin 4 %. Työkulut ovat budjetissa.'),
+        L('Risk: the lift renovation in June limits access to the second floor.', 'Riski: kesäkuun hissiremontti rajoittaa pääsyä toiseen kerrokseen.'),
+        L('Proposal to move window cleaning to night shifts during June.', 'Ehdotus siirtää ikkunanpesu kesäkuuksi yövuoroihin.'),
       ][i] ?? '' })));
     meetings.setParticipants(m2.id, [
-      { name: 'Aino Virtanen', email: 'admin@example.com', role: 'Chair', attendance: 'present', userId: aino },
-      { name: 'Mikko Laine', email: 'editor@example.com', role: 'Secretary', attendance: 'present', userId: mikko },
-      { name: 'Helena Mäkinen', email: '', role: 'Customer representative', attendance: 'present', userId: null },
+      { name: 'Aino Virtanen', email: 'admin@example.com', role: chair, attendance: 'present', userId: aino },
+      { name: 'Mikko Laine', email: 'editor@example.com', role: secretary, attendance: 'present', userId: mikko },
+      { name: 'Helena Mäkinen', email: '', role: L('Customer representative', 'Asiakkaan edustaja'), attendance: 'present', userId: null },
     ]);
     const agenda2 = meetings.get(m2.id).agenda;
     meetings.setDecisions(m2.id, [
-      { text: 'Window cleaning moves to night shifts for June. Additional cost is approved up to 1 200 € excluding VAT.', agendaItemId: agenda2[3]!.id },
-      { text: 'Material purchases are consolidated to one supplier from next month.', agendaItemId: agenda2[1]!.id },
+      { text: L('Window cleaning moves to night shifts for June. Additional cost is approved up to 1 200 € excluding VAT.',
+        'Ikkunanpesu siirtyy kesäkuuksi yövuoroihin. Lisäkustannus hyväksytään enintään 1 200 euroon (alv 0 %).'), agendaItemId: agenda2[3]!.id },
+      { text: L('Material purchases are consolidated to one supplier from next month.',
+        'Materiaalihankinnat keskitetään ensi kuusta alkaen yhdelle toimittajalle.'), agendaItemId: agenda2[1]!.id },
     ]);
-    meetings.createAction(m2.id, { title: 'Agree night-shift access with the shopping centre security', description: '',
-      assigneeName: 'Mikko Laine', assigneeUserId: mikko, dueDate: day(2), status: 'open', agendaItemId: agenda2[3]!.id });
-    meetings.createAction(m2.id, { title: 'Request quotes from two material suppliers', description: 'Compare unit prices and delivery terms.',
+    meetings.createAction(m2.id, { title: L('Agree night-shift access with the shopping centre security', 'Sovi yövuorojen kulkuoikeuksista kauppakeskuksen vartioinnin kanssa'),
+      description: '', assigneeName: 'Mikko Laine', assigneeUserId: mikko, dueDate: day(2), status: 'open', agendaItemId: agenda2[3]!.id });
+    meetings.createAction(m2.id, { title: L('Request quotes from two material suppliers', 'Pyydä tarjoukset kahdelta materiaalitoimittajalta'),
+      description: L('Compare unit prices and delivery terms.', 'Vertaa yksikköhintoja ja toimitusehtoja.'),
       assigneeName: 'Aino Virtanen', assigneeUserId: aino, dueDate: day(9), status: 'open', agendaItemId: agenda2[1]!.id });
-    meetings.createAction(m2.id, { title: 'Update the project risk register', description: '', assigneeName: 'Jussi Koskinen',
-      assigneeUserId: null, dueDate: day(-1), status: 'open', agendaItemId: agenda2[2]!.id });
+    meetings.createAction(m2.id, { title: L('Update the project risk register', 'Päivitä projektin riskirekisteri'), description: '',
+      assigneeName: 'Jussi Koskinen', assigneeUserId: null, dueDate: day(-1), status: 'open', agendaItemId: agenda2[2]!.id });
 
-    // 3. Finnish management meeting a month ago.
+    // 3. Finnish management meeting a month ago (in Finnish in both languages).
     const m3 = meetings.create(
       { title: 'Johtoryhmän kuukausipalaveri', meetingDate: day(-28), startTime: '10:00', endTime: '11:30',
         location: 'Neuvotteluhuone Koivu', description: 'Kuukausikatsaus: talous, myynti ja henkilöstö.', notes: '', status: 'held', templateId: null },
@@ -195,31 +232,32 @@ export async function seed(db: Db, now = new Date(), opts: { force?: boolean } =
 
     // 4. Upcoming meetings.
     const m4 = meetings.create(
-      { title: 'Weekly team meeting', meetingDate: day(1), startTime: '09:00', endTime: '09:45', location: 'Meeting room Kuusi / Teams',
-        description: 'Weekly operational check-in.', notes: '', status: 'planned', templateId: weekly.id },
+      { title: weeklyTitle, meetingDate: day(1), startTime: '09:00', endTime: '09:45', location: roomKuusi,
+        description: weeklyDescription, notes: '', status: 'planned', templateId: weekly.id },
       aino,
     );
     meetings.setParticipants(m4.id, team.map((p) => ({ ...p, attendance: 'invited' as const })));
     const m5 = meetings.create(
-      { title: 'Board meeting Q2', meetingDate: day(8), startTime: '15:00', endTime: '17:00', location: 'Head office, board room',
-        description: 'Quarterly board meeting.', notes: '', status: 'planned', templateId: null },
+      { title: L('Board meeting Q2', 'Hallituksen kokous Q2'), meetingDate: day(8), startTime: '15:00', endTime: '17:00', location: boardRoom,
+        description: L('Quarterly board meeting.', 'Hallituksen neljännesvuosikokous.'), notes: '', status: 'planned', templateId: null },
       aino,
     );
     meetings.setAgenda(m5.id, [
-      { title: 'Opening of the meeting', presenter: '', durationMinutes: 5, notes: '' },
-      { title: 'Financial report Q2', presenter: 'Aino Virtanen', durationMinutes: 30, notes: '' },
-      { title: 'Investment proposal: new floor scrubber', presenter: 'Mikko Laine', durationMinutes: 20, notes: '' },
+      { title: L('Opening of the meeting', 'Kokouksen avaus'), presenter: '', durationMinutes: 5, notes: '' },
+      { title: L('Financial report Q2', 'Taloudellinen katsaus Q2'), presenter: 'Aino Virtanen', durationMinutes: 30, notes: '' },
+      { title: L('Investment proposal: new floor scrubber', 'Investointiesitys: uusi lattianpesukone'), presenter: 'Mikko Laine', durationMinutes: 20, notes: '' },
     ]);
     meetings.create(
-      { title: 'Safety walk debrief', meetingDate: day(4), startTime: '14:00', endTime: '14:30', location: 'Kauppakeskus Pohjola',
-        description: '', notes: '', status: 'planned', templateId: null },
+      { title: L('Safety walk debrief', 'Turvallisuuskierroksen purku'), meetingDate: day(4), startTime: '14:00', endTime: '14:30',
+        location: 'Kauppakeskus Pohjola', description: '', notes: '', status: 'planned', templateId: null },
       mikko,
     );
 
     // 5. An archived meeting.
     const m6 = meetings.create(
-      { title: 'Kick-off: Office cleaning tender', meetingDate: day(-60), startTime: '10:00', endTime: '11:00', location: 'Teams',
-        description: '', notes: 'Tender submitted.', status: 'held', templateId: null },
+      { title: L('Kick-off: Office cleaning tender', 'Aloituspalaveri: toimistosiivouksen tarjouskilpailu'), meetingDate: day(-60),
+        startTime: '10:00', endTime: '11:00', location: 'Teams', description: '', notes: L('Tender submitted.', 'Tarjous jätetty.'),
+        status: 'held', templateId: null },
       aino,
     );
     meetings.setArchived(m6.id, true);
