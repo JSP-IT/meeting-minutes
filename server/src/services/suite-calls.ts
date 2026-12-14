@@ -45,7 +45,10 @@ interface Logger {
   warn(obj: object, msg: string): void;
 }
 
-/** The JSP-IT apps by id, for naming an app that did not answer. */
+/**
+ * The JSP-IT apps by id. The suite names its apps by these English product names in every language, so they are used
+ * for every app of the suite, whatever name the app itself answers with.
+ */
 export const SUITE_APP_NAMES: Record<string, string> = {
   'business-checklists': 'Business Checklists',
   'meeting-minutes': 'Meeting Minutes',
@@ -81,8 +84,9 @@ export const SUITE_HOSTS: Record<string, string> = {
 };
 
 /** The name shown for an app id: the JSP-IT app's name, else the id itself. */
-export function appName(app: string): string {
-  return SUITE_APP_NAMES[app] ?? app;
+/** The product name of a suite app, else the name it gave (`fallback`), else its id. */
+export function appName(app: string, fallback?: string): string {
+  return SUITE_APP_NAMES[app] ?? (fallback || app);
 }
 
 /**

@@ -489,6 +489,32 @@ describe('sending an action item as a task', () => {
     expect(list.find((a) => a.id === action.id)!.sentTasks).toEqual(body.action.sentTasks);
   });
 
+  it('names the suite apps by their English product names, also when an app answers with a translated name', async () => {
+    const { client, t } = await ready();
+    onboarding.answers.set('GET /api/suite/tasks/targets', { status: 200, body: { ...onboardingTargets, name: 'Perehdytys' } });
+    const targets = (await client.get('/api/suite-tasks/targets')).json() as { sources: { app: string; name: string }[] };
+    expect(targets.sources.map((s) => s.name)).toEqual(['Business Checklists', 'Employee Onboarding']);
+
+    const { action, meetingId } = await meetingWithAction(client);
+    onboarding.answers.set('POST /api/suite/tasks', { status: 201, body: { contract: 1, app: 'employee-onboarding', task: { id: 'task:7', title: 'x', url: 'https://onboarding.example.test/plans/3#task-7', assignee: 'person@example.com' } } });
+    const sent = (await client.post(`/api/actions/${action.id}/suite-task`, { app: 'employee-onboarding', target: onboardingTargets.targets[0]!.id })).json() as {
+      appName: string;
+      action: { sentTasks: { appName: string }[] };
+    };
+    expect(sent.appName).toBe('Employee Onboarding');
+    expect(sent.action.sentTasks.map((s) => s.appName)).toEqual(['Employee Onboarding']);
+
+    // A translated name stored by an earlier version is shown as the product name.
+    t.db.prepare("UPDATE action_item_tasks SET app_name = 'Perehdytys'").run();
+    const meeting = (await client.get(`/api/meetings/${meetingId}`)).json() as { actions: { sentTasks: { appName: string }[] }[] };
+    expect(meeting.actions[0]!.sentTasks.map((s) => s.appName)).toEqual(['Employee Onboarding']);
+  });
+
+  it('keeps the name an app outside the suite answers with', () => {
+    expect(parseTargets({ contract: 1, app: 'my-own-app', name: 'Oma sovellus', targets: [] })!.name).toBe('Oma sovellus');
+    expect(parseTargets({ contract: 1, app: 'employee-onboarding', name: 'Perehdytys', targets: [] })!.name).toBe('Employee Onboarding');
+  });
+
   it('sends again with the same key, keeps one record and its first time, and leaves the status alone', async () => {
     const { t, client } = await ready();
     const { action } = await meetingWithAction(client);
