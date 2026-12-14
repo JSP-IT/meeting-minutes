@@ -336,7 +336,20 @@ describe('sample data', () => {
     const titles = (db: typeof en.db) => (db.prepare('SELECT title FROM meetings ORDER BY id').all() as { title: string }[]).map((m) => m.title);
     expect(titles(en.db)[0]).toBe('Weekly team meeting');
     expect(titles(fi.db)[0]).toBe('Tiimin viikkopalaveri');
-    expect(titles(fi.db).filter((t, i) => t === titles(en.db)[i])).toEqual(['Johtoryhmän kuukausipalaveri']);
+    // Every text is translated: no meeting, template, agenda item, decision or action item has the same text in both.
+    const texts = (db: typeof en.db) => [
+      'SELECT title, description, location FROM meetings ORDER BY id',
+      'SELECT title, notes FROM agenda_items ORDER BY id',
+      'SELECT text FROM decisions ORDER BY id',
+      'SELECT title, description FROM action_items ORDER BY id',
+      'SELECT name, description, default_title, default_location FROM templates ORDER BY id',
+      'SELECT title FROM template_agenda_items ORDER BY id',
+    ].flatMap((sql) => (db.prepare(sql).all() as Record<string, string>[]).flatMap((row) => Object.values(row)));
+    const enTexts = texts(en.db);
+    const fiTexts = texts(fi.db);
+    expect(fiTexts).toHaveLength(enTexts.length);
+    expect(fiTexts.filter((t, i) => t !== '' && t === enTexts[i])).toEqual(['Teams', 'Kauppakeskus Pohjola', 'Teams', 'Teams']);
+    expect(enTexts.filter((t) => /Johtoryhmä|Kuukausipalaveri|Työhyvinvointi|Kyselyn|Neuvotteluhuone/.test(t))).toEqual([]);
     const locales = (db: typeof en.db) => (db.prepare('SELECT locale FROM users ORDER BY id').all() as { locale: string }[]).map((u) => u.locale);
     expect(locales(en.db)).toEqual(['fi', 'en', 'en']);
     expect(locales(fi.db)).toEqual(['fi', 'fi', 'fi']);

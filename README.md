@@ -124,7 +124,7 @@ cd server && NODE_ENV=production COOKIE_SECURE=false node dist/index.js
 `npm run seed` loads a fictional facility-services company with templates, past meetings (with minutes, decisions
 and completed, open and overdue action items) and upcoming meetings. Dates are relative to today. With `--lang fi`
 (or `SEED_LANG=fi`) the same templates, meetings, decisions and action items are in Finnish and all sample accounts
-use the Finnish interface; the management team's monthly meeting is in Finnish in both versions.
+use the Finnish interface.
 
 | Account | Password | Role |
 |---|---|---|

@@ -6,6 +6,13 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+### Fixed
+
+- The English sample data is now English throughout: the management team's monthly meeting and its template,
+  agenda, notes, decision and action items were in Finnish in both languages. The Finnish sample data is unchanged,
+  and both are still the same data with the same dates, people and states. The README screenshots that showed the
+  Finnish meeting with the English sample data are retaken.
+
 ## [0.10.0] - 2026-12-14
 
 ### Added

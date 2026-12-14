@@ -2,7 +2,7 @@
  * Loads sample data into an empty database: three users, four templates and a set of meetings with
  * agendas, decisions and action items. Dates are relative to today, so the dashboard always shows
  * upcoming meetings and overdue actions. The English and Finnish versions are the same data in two
- * languages; the management team's monthly meeting is in Finnish in both.
+ * languages.
  *
  *   npm run seed                     # English, uses DATABASE_PATH (default ./data/meeting-minutes.db)
  *   npm run seed -- --lang fi        # Finnish sample data (or SEED_LANG=fi)
@@ -117,18 +117,23 @@ export async function seed(db: Db, now = new Date(), opts: { force?: boolean; la
         { title: L('Decisions needed', 'Tarvittavat päätökset'), durationMinutes: 15 },
       ],
     });
+    const roomKoivu = L('Meeting room Koivu', 'Neuvotteluhuone Koivu');
+    const managementTitle = L('Management team monthly meeting', 'Johtoryhmän kuukausipalaveri');
+    const financialReview = L('Financial review', 'Talouskatsaus');
+    const salesAndCustomers = L('Sales and customers', 'Myynti ja asiakkaat');
+    const staffMatters = L('Staff matters', 'Henkilöstöasiat');
     templates.save({
-      name: 'Kuukausipalaveri',
-      description: 'Johtoryhmän kuukausittainen katsaus.',
-      defaultTitle: 'Johtoryhmän kuukausipalaveri',
-      defaultLocation: 'Neuvotteluhuone Koivu',
+      name: L('Monthly meeting', 'Kuukausipalaveri'),
+      description: L('Monthly review by the management team.', 'Johtoryhmän kuukausittainen katsaus.'),
+      defaultTitle: managementTitle,
+      defaultLocation: roomKoivu,
       durationMinutes: 90,
       agenda: [
-        { title: 'Edellisen kokouksen toimenpiteet', durationMinutes: 10 },
-        { title: 'Talouskatsaus', durationMinutes: 20 },
-        { title: 'Myynti ja asiakkaat', durationMinutes: 20 },
-        { title: 'Henkilöstöasiat', durationMinutes: 20 },
-        { title: 'Muut asiat', durationMinutes: 10 },
+        { title: L('Action items from the previous meeting', 'Edellisen kokouksen toimenpiteet'), durationMinutes: 10 },
+        { title: financialReview, durationMinutes: 20 },
+        { title: salesAndCustomers, durationMinutes: 20 },
+        { title: staffMatters, durationMinutes: 20 },
+        { title: L('Any other business', 'Muut asiat'), durationMinutes: 10 },
       ],
     });
 
@@ -212,23 +217,28 @@ export async function seed(db: Db, now = new Date(), opts: { force?: boolean; la
     meetings.createAction(m2.id, { title: L('Update the project risk register', 'Päivitä projektin riskirekisteri'), description: '',
       assigneeName: 'Jussi Koskinen', assigneeUserId: null, dueDate: day(-1), status: 'open', agendaItemId: agenda2[2]!.id });
 
-    // 3. Finnish management meeting a month ago (in Finnish in both languages).
+    // 3. Management team's monthly meeting a month ago.
     const m3 = meetings.create(
-      { title: 'Johtoryhmän kuukausipalaveri', meetingDate: day(-28), startTime: '10:00', endTime: '11:30',
-        location: 'Neuvotteluhuone Koivu', description: 'Kuukausikatsaus: talous, myynti ja henkilöstö.', notes: '', status: 'held', templateId: null },
+      { title: managementTitle, meetingDate: day(-28), startTime: '10:00', endTime: '11:30', location: roomKoivu,
+        description: L('Monthly review: finances, sales and staff.', 'Kuukausikatsaus: talous, myynti ja henkilöstö.'), notes: '', status: 'held', templateId: null },
       aino,
     );
     meetings.setAgenda(m3.id, [
-      { title: 'Talouskatsaus', presenter: 'Aino Virtanen', durationMinutes: 20, notes: 'Liikevaihto edellisvuoden tasolla, kate parani kaksi prosenttiyksikköä.' },
-      { title: 'Myynti ja asiakkaat', presenter: 'Mikko Laine', durationMinutes: 20, notes: 'Kaksi uutta tarjouspyyntöä toimistosiivouksesta.' },
-      { title: 'Henkilöstöasiat', presenter: 'Sara Nieminen', durationMinutes: 20, notes: 'Työhyvinvointikyselyn vastausprosentti 78 %.' },
+      { title: financialReview, presenter: 'Aino Virtanen', durationMinutes: 20,
+        notes: L('Revenue is at last year’s level; the margin improved by two percentage points.',
+          'Liikevaihto edellisvuoden tasolla, kate parani kaksi prosenttiyksikköä.') },
+      { title: salesAndCustomers, presenter: 'Mikko Laine', durationMinutes: 20,
+        notes: L('Two new requests for quotation for office cleaning.', 'Kaksi uutta tarjouspyyntöä toimistosiivouksesta.') },
+      { title: staffMatters, presenter: 'Sara Nieminen', durationMinutes: 20,
+        notes: L('The response rate of the well-being at work survey was 78 %.', 'Työhyvinvointikyselyn vastausprosentti 78 %.') },
     ]);
     meetings.setParticipants(m3.id, team.slice(0, 3).map((p) => ({ ...p, attendance: 'present' as const })));
-    meetings.setDecisions(m3.id, [{ text: 'Työhyvinvointikyselyn tulokset käydään läpi tiimeittäin kesäkuun loppuun mennessä.', agendaItemId: null }]);
-    meetings.createAction(m3.id, { title: 'Tarjous toimistosiivouksesta, Asiakas Oy', description: '', assigneeName: 'Mikko Laine',
-      assigneeUserId: mikko, dueDate: day(-20), status: 'done', agendaItemId: null });
-    meetings.createAction(m3.id, { title: 'Kyselyn tulosten tiimikohtaiset läpikäynnit', description: '', assigneeName: 'Sara Nieminen',
-      assigneeUserId: sara, dueDate: day(20), status: 'in_progress', agendaItemId: null });
+    meetings.setDecisions(m3.id, [{ text: L('The results of the well-being at work survey will be reviewed team by team by the end of June.',
+      'Työhyvinvointikyselyn tulokset käydään läpi tiimeittäin kesäkuun loppuun mennessä.'), agendaItemId: null }]);
+    meetings.createAction(m3.id, { title: L('Office cleaning quote, Asiakas Oy', 'Tarjous toimistosiivouksesta, Asiakas Oy'), description: '',
+      assigneeName: 'Mikko Laine', assigneeUserId: mikko, dueDate: day(-20), status: 'done', agendaItemId: null });
+    meetings.createAction(m3.id, { title: L('Team reviews of the survey results', 'Kyselyn tulosten tiimikohtaiset läpikäynnit'), description: '',
+      assigneeName: 'Sara Nieminen', assigneeUserId: sara, dueDate: day(20), status: 'in_progress', agendaItemId: null });
 
     // 4. Upcoming meetings.
     const m4 = meetings.create(
