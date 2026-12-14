@@ -4,7 +4,7 @@
 [![Release](https://img.shields.io/github/v/release/JSP-IT/meeting-minutes)](https://github.com/JSP-IT/meeting-minutes/releases)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
-> **Part of [JSP-IT Business Suite](https://github.com/JSP-IT/jsp-business-suite)**: nine JSP-IT business apps as one self-hosted suite, with single sign-on, a shared dashboard and one Docker Compose setup. Meeting Minutes also works on its own, as described below.
+> **Part of [JSP-IT Business Suite](https://github.com/JSP-IT/jsp-business-suite)**: JSP-IT business apps as one self-hosted suite, with single sign-on, a shared dashboard and one Docker Compose setup. Meeting Minutes also works on its own, as described below.
 
 A lightweight, self-hosted application for **meeting minutes, decisions and action items**, built for small and
 medium-sized businesses. Plan a meeting from a template, write the minutes during the meeting, record decisions,
