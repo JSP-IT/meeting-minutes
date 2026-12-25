@@ -6,10 +6,14 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+## [0.10.2] - 2026-12-25
+
 ### Changed
 
 - The new apps of JSP-IT Business Suite are shown by their names, JSP-StaffManager and JSP-Timesheet, and not by their
   ids.
+- Updated fastify to 5.12.10 (the server), lucide-react to 1.92.0 (the icons) and react-router to 8.5.4, and the development
+  and test tools (Vite, ESLint, jsdom, Playwright, Testing Library, type packages).
 
 ## [0.10.1] - 2026-12-14
 
@@ -232,7 +236,8 @@ First release.
 - Unit, integration and component tests; GitHub Actions CI with lint, type check, tests, build, license check,
   dependency audit and Docker smoke test; tag-triggered release workflow.
 
-[Unreleased]: https://github.com/JSP-IT/meeting-minutes/compare/v0.10.1...HEAD
+[Unreleased]: https://github.com/JSP-IT/meeting-minutes/compare/v0.10.2...HEAD
+[0.10.2]: https://github.com/JSP-IT/meeting-minutes/compare/v0.10.1...v0.10.2
 [0.10.1]: https://github.com/JSP-IT/meeting-minutes/compare/v0.10.0...v0.10.1
 [0.10.0]: https://github.com/JSP-IT/meeting-minutes/compare/v0.9.0...v0.10.0
 [0.9.0]: https://github.com/JSP-IT/meeting-minutes/compare/v0.8.0...v0.9.0

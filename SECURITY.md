@@ -12,8 +12,8 @@ We aim to acknowledge reports within 5 business days and will agree on a fix and
 
 | Version | Supported |
 | --- | --- |
-| 0.9.x | Yes |
-| < 0.9 | No |
+| 0.10.x | Yes |
+| < 0.10 | No |
 
 ## Scope
 
