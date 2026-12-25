@@ -238,6 +238,8 @@ describe('SUITE_AGENDA_URLS', () => {
     expect(nameForUrl('http://contracts:8080')).toBe('Contract Reminder');
     expect(nameForUrl('http://equipment:8080')).toBe('Equipment Checkout');
     expect(nameForUrl('http://handover-log:8080')).toBe('Handover Log');
+    expect(nameForUrl('http://staff:8080')).toBe('JSP-StaffManager');
+    expect(nameForUrl('http://timesheet:8080')).toBe('JSP-Timesheet');
     expect(nameForUrl('http://10.0.0.7:8080')).toBe('10.0.0.7');
   });
 });

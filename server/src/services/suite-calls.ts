@@ -62,6 +62,8 @@ export const SUITE_APP_NAMES: Record<string, string> = {
   'equipment-checkout': 'Equipment Checkout',
   'handover-log': 'Handover Log',
   'cashflow-planner': 'Cashflow Planner',
+  'staff-manager': 'JSP-StaffManager',
+  timesheet: 'JSP-Timesheet',
 };
 
 /**
@@ -81,6 +83,8 @@ export const SUITE_HOSTS: Record<string, string> = {
   'equipment-checkout': 'equipment',
   'handover-log': 'handovers',
   'cashflow-planner': 'cashflow',
+  'staff-manager': 'staff',
+  timesheet: 'timesheet',
 };
 
 /** The name shown for an app id: the JSP-IT app's name, else the id itself. */
