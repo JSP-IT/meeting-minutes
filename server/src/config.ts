@@ -23,7 +23,7 @@ export interface Config {
   oidc: OidcConfig | null;
   /** Password sign-in, first-run setup and password management. Always true without single sign-on. */
   localLogin: boolean;
-  /** Address of the JSP-IT Business Suite dashboard, linked from the app; null hides the link. */
+  /** Address of the Business Suite dashboard, linked from the app; null hides the link. */
   suiteUrl: string | null;
   /**
    * Address of the dashboard for calls from this server (the suite bar: notification count and messages):
@@ -31,7 +31,7 @@ export interface Config {
    */
   suiteInternalUrl: string | null;
   /**
-   * Internal base URLs (without a trailing slash) of the JSP-IT Business Suite apps that take action items as tasks
+   * Internal base URLs (without a trailing slash) of the Business Suite apps that take action items as tasks
    * (`SUITE_TASK_URLS`). Empty when not set or when single sign-on is off: the feature is then hidden.
    */
   suiteTaskUrls: string[];
@@ -41,7 +41,7 @@ export interface Config {
    */
   suiteBookingUrl: string | null;
   /**
-   * Internal base URLs (without a trailing slash) of the JSP-IT Business Suite apps whose agenda (upcoming items) can
+   * Internal base URLs (without a trailing slash) of the Business Suite apps whose agenda (upcoming items) can
    * be added to a meeting's agenda (`SUITE_AGENDA_URLS`), without this app itself. Empty when not set or when single
    * sign-on is off: the feature is then hidden.
    */
@@ -167,7 +167,7 @@ function isolatedMode(value: string | undefined): boolean {
   throw new Error('Invalid configuration: ISOLATED_MODE must be true or false');
 }
 
-/** Single sign-on settings of the JSP-IT Business Suite integration contract (version 1). */
+/** Single sign-on settings of the Business Suite integration contract (version 1). */
 function loadSso(env: NodeJS.ProcessEnv): Connections {
   if (isolatedMode(env.ISOLATED_MODE)) {
     // Passwords are the only way in, so AUTH_LOCAL_LOGIN=false does not count either.

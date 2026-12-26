@@ -1,12 +1,14 @@
-// The numbers this app shows on the JSP-IT Business Suite dashboard (integration contract version 1).
+// The numbers this app shows on the Business Suite dashboard (integration contract version 1).
 import type { SessionUser } from '../auth/sessions.ts';
 import type { Lang } from '../export/labels.ts';
 import type { AppContext } from '../http.ts';
 import { addDays } from './dates.ts';
+import { SUITE_APP_NAMES } from './suite-apps.ts';
 
 /** The app's id in the summary: its repository name. */
 export const APP_ID = 'meeting-minutes';
-export const APP_NAME = 'Meeting Minutes';
+/** The app's own name in each language. */
+export const APP_NAMES = SUITE_APP_NAMES[APP_ID]!;
 
 /** Upcoming meetings are counted this many days ahead. */
 const UPCOMING_DAYS = 7;

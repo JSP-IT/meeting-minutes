@@ -1,4 +1,4 @@
-// The JSP-IT Business Suite notifications endpoint: the person's own action items that are due soon or late, and tasks
+// The Business Suite notifications endpoint: the person's own action items that are due soon or late, and tasks
 // they sent that were done in another app. Signed bearer tokens from a fake provider; no network access.
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { ADMIN, makeApp, setupAdmin, userClient, type Client, type TestApp } from './helpers.ts';
@@ -176,7 +176,7 @@ describe('suite notifications', () => {
     ]);
     expect(fi.items.map((i) => [i.id, i.title, i.detail])).toEqual([
       [`action_item_due:${today}`, 'Toimenpide erääntyy 10.6.2026: Book the room', 'Kokous: Weekly team meeting'],
-      [`sent_task_done:${forViewer}:business-checklists`, 'Tehtävä tehty sovelluksessa Business Checklists: Order the inventory list', 'Kokous: Weekly team meeting'],
+      [`sent_task_done:${forViewer}:business-checklists`, 'Tehtävä tehty sovelluksessa Tarkistuslistat: Order the inventory list', 'Kokous: Weekly team meeting'],
       [`action_item_due:${soon}`, 'Toimenpide erääntyy 12.6.2026: Send the offer', 'Kokous: Weekly team meeting'],
       [`action_item_overdue:${late}`, 'Toimenpide myöhässä, määräpäivä 5.6.2026: Call the bank', 'Kokous: Weekly team meeting'],
     ]);

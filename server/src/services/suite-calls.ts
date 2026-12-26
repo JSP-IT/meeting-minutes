@@ -1,4 +1,4 @@
-// Calls from this app's server to other JSP-IT Business Suite apps, with the signed-in person's own access token.
+// Calls from this app's server to other Business Suite apps, with the signed-in person's own access token.
 // The other app accepts the token because the provider puts every client the person has a role in into its audience,
 // and it applies the person's own role there. No service accounts and no secrets shared between apps.
 import * as client from 'openid-client';
@@ -6,6 +6,7 @@ import type { Db } from '../db/database.ts';
 import { OidcUnavailableError, type OidcClient } from '../auth/oidc.ts';
 import { sessionProviderTokens, setSessionProviderTokens } from '../auth/sessions.ts';
 import type { Lang } from '../export/labels.ts';
+import { SUITE_APP_NAMES, suiteAppName } from './suite-apps.ts';
 
 /**
  * How another app answered: `ok`; `sign_in` when the person must sign in again (no token, refresh failed or 401);
@@ -46,27 +47,6 @@ interface Logger {
 }
 
 /**
- * The JSP-IT apps by id. The suite names its apps by these English product names in every language, so they are used
- * for every app of the suite, whatever name the app itself answers with.
- */
-export const SUITE_APP_NAMES: Record<string, string> = {
-  'business-checklists': 'Business Checklists',
-  'meeting-minutes': 'Meeting Minutes',
-  'office-booking': 'Office Booking',
-  'contract-reminder': 'Contract Reminder',
-  'document-expiry-tracker': 'Document Expiry Tracker',
-  'employee-onboarding': 'Employee Onboarding',
-  'quotation-calculator': 'Quotation Calculator',
-  'price-list-builder': 'Price List Builder',
-  'business-calendar': 'Business Calendar',
-  'equipment-checkout': 'Equipment Checkout',
-  'handover-log': 'Handover Log',
-  'cashflow-planner': 'Cashflow Planner',
-  'staff-manager': 'JSP-StaffManager',
-  timesheet: 'JSP-Timesheet',
-};
-
-/**
  * The host name of each app in the suite (integration contract, "Host names"): `contracts.SUITE_DOMAIN` in the browser,
  * and `contracts` inside the Compose network.
  */
@@ -87,22 +67,16 @@ export const SUITE_HOSTS: Record<string, string> = {
   timesheet: 'timesheet',
 };
 
-/** The name shown for an app id: the JSP-IT app's name, else the id itself. */
-/** The product name of a suite app, else the name it gave (`fallback`), else its id. */
-export function appName(app: string, fallback?: string): string {
-  return SUITE_APP_NAMES[app] ?? (fallback || app);
-}
-
 /**
  * A name for a configured app before (or without) its answer: the JSP-IT app its host name names (the app's id, or its
  * host name in the suite such as `contracts`), else the host.
  */
-export function nameForUrl(baseUrl: string): string {
+export function nameForUrl(baseUrl: string, lang: Lang): string {
   const host = new URL(baseUrl).hostname;
   const id =
     Object.keys(SUITE_APP_NAMES).find((k) => host === k || host.startsWith(`${k}.`) || host.startsWith(`${k}-`)) ??
     Object.keys(SUITE_HOSTS).find((k) => host === SUITE_HOSTS[k] || host.startsWith(`${SUITE_HOSTS[k]}.`));
-  return id ? SUITE_APP_NAMES[id]! : host;
+  return id ? suiteAppName(id, lang) : host;
 }
 
 /** True for an absolute http(s) URL; other values from other apps are never linked or followed. */
@@ -201,7 +175,7 @@ export class SuiteCalls {
         signal: AbortSignal.timeout(opts.timeoutMs ?? CALL_TIMEOUT_MS),
       });
     } catch (err) {
-      log?.warn({ url, reason: err instanceof Error ? err.name : 'error' }, 'JSP-IT Business Suite app not reachable');
+      log?.warn({ url, reason: err instanceof Error ? err.name : 'error' }, 'Business Suite app not reachable');
       return { state: 'unavailable', status: 0 };
     }
     const status = res.status;
@@ -209,7 +183,7 @@ export class SuiteCalls {
     if (status === 403) return drain(res, { state: 'forbidden', status });
     if (status === 404 || status === 405) return { state: 'unsupported', status, ...(await errorOf(res)) };
     if (status < 200 || status > 299) {
-      log?.warn({ url, status }, 'JSP-IT Business Suite app answered with an error');
+      log?.warn({ url, status }, 'Business Suite app answered with an error');
       if (status >= 400 && status < 500) return { state: 'unavailable', status, ...(await errorOf(res)) };
       return drain(res, { state: 'unavailable', status });
     }
@@ -222,7 +196,7 @@ export class SuiteCalls {
       if (text.length > MAX_ANSWER_BYTES) return { state: 'unavailable', status };
       return { state: 'ok', status, body: JSON.parse(text) as unknown };
     } catch {
-      log?.warn({ url, status }, 'JSP-IT Business Suite app sent an answer that is not JSON');
+      log?.warn({ url, status }, 'Business Suite app sent an answer that is not JSON');
       return { state: 'unavailable', status };
     }
   }

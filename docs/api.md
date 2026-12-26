@@ -4,7 +4,7 @@ All endpoints are under `/api` and use JSON. Except for `/api/health`, `/api/aut
 `/api/auth/login`, they require a signed-in session (cookie `mm_session`).
 
 Every `POST`, `PUT`, `PATCH` and `DELETE` request must send the header `X-Requested-With: meeting-minutes`;
-otherwise the server answers `403` with `{"error":"csrf"}`. The JSP-IT Business Suite endpoints under `/api/suite/`
+otherwise the server answers `403` with `{"error":"csrf"}`. The Business Suite endpoints under `/api/suite/`
 are the exception: they take only a bearer access token, never the session cookie.
 
 Errors have the form `{"error": "<code>", "message": "<text>"}`. Validation errors (`400`) also include
@@ -23,7 +23,7 @@ everything editors can.
 | POST | `/api/auth/login` | – | `{ email, password }`. Sets the session cookie. `401` on bad credentials, `429` when rate-limited. `404` with `AUTH_LOCAL_LOGIN=false`. |
 | POST | `/api/auth/logout` | – | Ends the session. For a single sign-on session the response has `logoutUrl`, the provider's sign-out address, where the client goes next. With single sign-on only it sets the `mm_signed_out` cookie, so the sign-in page shows a notice instead of going to the provider again. |
 | GET | `/api/me` | V | Current user. |
-| PATCH | `/api/me` | V | `{ name?, locale? }` |
+| PATCH | `/api/me` | V | `{ name?, locale?, fromSuite? }`. `locale` is `en` or `fi`; with a [suite bar](#suite-bar) a new one is also told to the dashboard, unless `fromSuite` is `true` (the page got it from the bar). |
 | POST | `/api/me/password` | V | `{ currentPassword, newPassword }`. Signs out other sessions. `404` for users without a password and with `AUTH_LOCAL_LOGIN=false`. |
 
 ## Single sign-on
@@ -32,7 +32,7 @@ These are outside `/api` and available when `OIDC_ISSUER` is set (otherwise `404
 
 | Method | Path | Description |
 |---|---|---|
-| GET | `/auth/oidc/login?next=<path>` | Starts sign-in at the provider (authorization code flow with PKCE). `next` is a local path to return to. |
+| GET | `/auth/oidc/login?next=<path>&lang=<fi or en>` | Starts sign-in at the provider (authorization code flow with PKCE). `next` is a local path to return to. `lang`, optional, is the language chosen in the suite: it goes to the provider as `ui_locales` and is saved for the person before the first page. Another value is ignored. |
 | GET | `/auth/oidc/callback` | The provider returns here (`PUBLIC_URL/auth/oidc/callback`). Starts a session and redirects to `next`, or shows why sign-in failed (`400`, `403` or `503`). |
 | POST | `/auth/oidc/backchannel-logout` | The provider tells that a session has ended there (OpenID Connect Back-Channel Logout 1.0): a form with `logout_token`. Ends the app's sessions of the token's `sid`, or without it all the single sign-on sessions of its `sub`. `200` with an empty body, also when there were none; `400` with `error: "invalid_request"` for a token that is not valid; `503` with `error: "unavailable"` when the provider's keys cannot be read. |
 
@@ -40,9 +40,9 @@ The first two are rate-limited to 120 requests a minute per client address, the 
 from the provider's address), and each `/api/suite/` endpoint to 600; too many requests get `429` with
 `error: "rate_limited"` and `Retry-After`.
 
-## JSP-IT Business Suite summary
+## Business Suite summary
 
-`GET /api/suite/summary` gives the [JSP-IT Business Suite](https://github.com/JSP-IT/jsp-business-suite) dashboard the
+`GET /api/suite/summary` gives the [Business Suite](https://github.com/JSP-IT/jsp-business-suite) dashboard the
 person's numbers (integration contract version 1). It needs single sign-on (`404` otherwise) and a bearer access
 token of the provider whose audience includes the app's client; it uses no session cookie or CSRF header. The
 role comes from the token. `Accept-Language` chooses Finnish or English labels.
@@ -71,7 +71,7 @@ not done; `my_overdue_actions` and `overdue_actions` are `neutral` when zero. Er
 `WWW-Authenticate: Bearer` for a missing or invalid token, `403` for a person without a role in the app or a
 disabled user, `503` when the provider cannot be reached.
 
-## JSP-IT Business Suite feed
+## Business Suite feed
 
 `GET /api/suite/feed` gives the suite dashboard's "Today" feed the person's meetings and action items for a day. It
 is authenticated like the summary above, with the same errors. `date` (`YYYY-MM-DD`) and `tz` (an IANA time zone
@@ -108,7 +108,7 @@ Accept-Language: en
   otherwise `false`. A name that was only typed does not make it theirs.
 - At most 50 items, sorted by `time`. Titles are cut to 160 characters.
 
-## JSP-IT Business Suite agenda
+## Business Suite agenda
 
 `GET /api/suite/agenda` gives the suite the person's agenda over a range of days, for its calendar views. It is
 authenticated like the summary, with the same errors, and every role may use it. `from` and `to` (`YYYY-MM-DD`,
@@ -147,7 +147,7 @@ same meeting or action item has the same id in both. Meetings happen once; nothi
   it is overdue; without it the title stays the same, as calendars keep it.
 - At most 500 items, sorted by `time` and then `id`: the first ones, or with `scope=all` the ones nearest to now.
 
-## JSP-IT Business Suite notifications
+## Business Suite notifications
 
 `GET /api/suite/notifications` gives the suite dashboard's bell and notification panel what the person must do or
 know in this app. It is authenticated like the summary, with the same errors, and every role may use it. `since`
@@ -199,12 +199,12 @@ messages. It asks these routes with the session cookie; the server asks the dash
 
 | Method | Path | Role | Description |
 |---|---|---|---|
-| GET | `/api/suite-bar` | V | `{ unread, unreadText, complete, panelUrl, messages: [{ id, severity, text, link }] }`, checked and cleaned from the dashboard's answer: `unread` a whole number, `unreadText` at most 40 characters, `panelUrl` only under `SUITE_URL` (else `SUITE_URL/notifications`), at most 10 messages with `severity` `info` or `warning`, `text` 1 to 500 characters and `link` an `http(s)` address or `null`. `204` when there is no bar: no `SUITE_URL` or single sign-on, no token in the session (a password session or one from before 0.8.0, or a failed refresh), or the dashboard refused, did not answer within 3 seconds or answered something else. The answer is kept for a minute per session. `Cache-Control: no-store`. |
+| GET | `/api/suite-bar` | V | `{ unread, unreadText, complete, panelUrl, messages: [{ id, severity, text, link }], language? }`, checked and cleaned from the dashboard's answer: `unread` a whole number, `unreadText` at most 40 characters, `panelUrl` only under `SUITE_URL` (else `SUITE_URL/notifications`), at most 10 messages with `severity` `info` or `warning`, `text` 1 to 500 characters and `link` an `http(s)` address or `null`. `language` is `fi` or `en`, and missing when the person has not chosen one in the suite. `204` when there is no bar: no `SUITE_URL` or single sign-on, no token in the session (a password session or one from before 0.8.0, or a failed refresh), or the dashboard refused, did not answer within 3 seconds or answered something else. The answer is kept for a minute per session. `Cache-Control: no-store`. |
 | POST | `/api/suite-bar/messages/:id/dismiss` | V | Dismisses the message at the dashboard (and so in every app) and forgets the kept answer. Always `204`, also when the dashboard cannot be reached. |
 
 Both routes are rate-limited (600 requests a minute per client address and route).
 
-## JSP-IT Business Suite demo data
+## Business Suite demo data
 
 The suite's administrators can fill the app with an example company's data and remove it again without touching
 real data. Authenticated like the summary; `GET` is open to every role, the others need the `admin` role
@@ -246,7 +246,7 @@ own, so the suite's summary, feed and agenda have something to show for them.
   someone has changed it in the meantime.
 - Demo data never triggers a notification: the app sends no email, reminders or webhooks at all.
 
-## JSP-IT Business Suite export and import
+## Business Suite export and import
 
 The suite moves an organization's data from one installation to another (for example from a hosted suite to its own
 server) with these endpoints: its dashboard gathers every app's export into one package and later feeds it to the
@@ -268,7 +268,7 @@ otherwise).
   "app": "meeting-minutes",
   "format": "meeting-minutes-suite-export",
   "formatVersion": 1,
-  "appVersion": "0.10.3",
+  "appVersion": "0.11.0",
   "exportedAt": "2026-12-08T10:15:00.000Z",
   "users": [
     { "ref": "u1", "email": "maija@example.com", "name": "Maija Virtanen", "active": true, "prefs": { "locale": "fi" } }
@@ -409,7 +409,7 @@ the action item was sent as a task (see below), `[]` if nowhere.
 
 ## Action items as tasks in other apps
 
-With `SUITE_TASK_URLS` and single sign-on set, editors can send an action item as a task to the JSP-IT Business
+With `SUITE_TASK_URLS` and single sign-on set, editors can send an action item as a task to the Business
 Suite apps that take tasks, such as Business Checklists and Employee Onboarding. Without either setting these
 routes answer `404` and `suiteTasks` in `/api/auth/status` is `false`.
 
@@ -554,11 +554,11 @@ rights there. Each call has a time limit of 5 seconds.
 ## Agenda topics from other apps
 
 With `SUITE_AGENDA_URLS` and single sign-on set, editors can add topics to a meeting's agenda from the upcoming items
-of other JSP-IT Business Suite apps, such as contract deadlines, document reviews or equipment returns. Without either
+of other Business Suite apps, such as contract deadlines, document reviews or equipment returns. Without either
 setting these routes answer `404` and `suiteAgenda` in `/api/auth/status` is `false`.
 
 The server calls the other apps' agenda endpoint (`GET /api/suite/agenda?from&to&tz`, the same endpoint this app
-offers, see [JSP-IT Business Suite agenda](#jsp-it-business-suite-agenda)) with the person's own access token, like
+offers, see [Business Suite agenda](#business-suite-agenda)) with the person's own access token, like
 the task calls above, so each app shows only what the person may see there. The apps are asked in parallel with a
 time limit of 5 seconds each; one app failing never hides the others. This app's own agenda is left out when it is
 in the list.

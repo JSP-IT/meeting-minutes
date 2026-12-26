@@ -146,7 +146,7 @@ describe('send as a task', () => {
       return undefined;
     });
     renderWithProviders(<AppRoutes />, { path: '/actions', locale: 'fi' });
-    expect(await screen.findByText('Lähetetty sovellukseen Business Checklists')).toBeInTheDocument();
+    expect(await screen.findByText('Lähetetty sovellukseen Tarkistuslistat')).toBeInTheDocument();
     expect(screen.queryByRole('link', { name: /Lähetetty/ })).not.toBeInTheDocument();
   });
 
@@ -194,7 +194,7 @@ describe('send as a task', () => {
     renderWithProviders(<AppRoutes />, { path: '/meetings/7?tab=actions', locale: 'fi' });
     await userEvent.click(await screen.findByRole('button', { name: 'Lähetä ”Order the year-end inventory list” tehtäväksi' }));
     const dialog = await screen.findByRole('dialog', { name: 'Lähetä tehtäväksi' });
-    const group = await within(dialog).findByRole('group', { name: 'Business Checklists' });
+    const group = await within(dialog).findByRole('group', { name: 'Tarkistuslistat' });
     expect(within(group).getByText('Lähetetty jo tänne: uusi lähetys antaa saman tehtävän.')).toBeInTheDocument();
     expect(within(dialog).getByText('Office Booking ei ole juuri nyt tavoitettavissa.')).toBeInTheDocument();
   });

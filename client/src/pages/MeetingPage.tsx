@@ -207,7 +207,7 @@ function AgendaTab({ meeting, onSaved, onDirty, readOnly }: TabProps) {
   const { draft, setDraft, dirty, reset } = useDraft(source, onDirty);
   const save = useSave(onSaved);
   const total = draft.reduce((s, a) => s + (a.durationMinutes ?? 0), 0);
-  // "Add from other apps": topics from the other JSP-IT Business Suite apps' upcoming items, for people who may edit.
+  // "Add from other apps": topics from the other Business Suite apps' upcoming items, for people who may edit.
   // They are added to the saved agenda, so the button waits for unsaved changes to be saved.
   const canPick = !readOnly && !!auth?.suiteAgenda;
   const [picking, setPicking] = useState(false);
@@ -649,7 +649,7 @@ function ActionsTab({ meeting, onChanged, readOnly, directory }: { meeting: Meet
   const { status: auth } = useAuth();
   const [editing, setEditing] = useState<number | null>(null);
   const [error, setError] = useState<unknown>(null);
-  // "Send as a task" to other JSP-IT Business Suite apps, for people who may edit action items.
+  // "Send as a task" to other Business Suite apps, for people who may edit action items.
   const canSend = !readOnly && !!auth?.suiteTasks;
   // The status of tasks sent to other apps; a task done there marks its action item done.
   useTaskStatusRefresh(meeting.actions, canSend, onChanged);
@@ -862,7 +862,8 @@ export function MeetingPage() {
   const navigate = useNavigate();
   const [params, setParams] = useSearchParams();
   const tab = (TABS.some((x) => x.key === params.get('tab')) ? params.get('tab') : 'details') as TabKey;
-  const [exportLang, setExportLang] = useState<Locale>(locale);
+  const [chosenExportLang, setExportLang] = useState<Locale | null>(null);
+  const exportLang = chosenExportLang ?? locale;
   const [dirty, setDirty] = useState<Record<TabKey, boolean>>({ details: false, agenda: false, participants: false, decisions: false, actions: false });
   const [notice, setNotice] = useState('');
   const [actionError, setActionError] = useState<unknown>(null);

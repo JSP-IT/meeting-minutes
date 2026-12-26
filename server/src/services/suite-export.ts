@@ -1,4 +1,4 @@
-// Moving the organization's data to another JSP-IT Business Suite installation: GET /api/suite/export gives every
+// Moving the organization's data to another Business Suite installation: GET /api/suite/export gives every
 // piece of the organization's own content as one document, GET /api/suite/import tells whether the app can take one,
 // and POST /api/suite/import loads it into an empty app (integration contract version 1).
 //
@@ -23,7 +23,7 @@ export const IMPORT_BODY_LIMIT = 64 * 1024 * 1024;
 const IMPORTED_FROM_KEY = 'suiteImportedFrom';
 /** The role of a user that an import creates; the next single sign-on gives the real one. */
 const IMPORTED_USER_ROLE = 'viewer';
-/** Ids and keys of JSP-IT Business Suite, such as an import's exportId. */
+/** Ids and keys of Business Suite, such as an import's exportId. */
 const SUITE_TOKEN = /^[A-Za-z0-9_.:-]{1,80}$/;
 
 const APP_VERSION = (JSON.parse(readFileSync(new URL('../../package.json', import.meta.url), 'utf8')) as { version: string }).version;

@@ -143,7 +143,7 @@ describe('meeting room from Office Booking', () => {
     mockFetch(routes({ user: { ...editor, locale: 'fi' }, meeting: { ...meeting, roomBooking: outOfStep } }));
     renderWithProviders(<AppRoutes />, { path: '/meetings/7', locale: 'fi' });
     expect(await screen.findByText(/Huoneen varausta ei muutettu kokouksen mukaiseksi\./)).toBeInTheDocument();
-    expect(screen.getByText(/Office Booking vastasi: Huone on jo varattu\./)).toBeInTheDocument();
+    expect(screen.getByText(/Tilavaraus vastasi: Huone on jo varattu\./)).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Yritä uudelleen' }));
     expect(await screen.findByText('Huoneen varaus on taas ajan tasalla.')).toBeInTheDocument();
     expect(screen.queryByText(/Huoneen varausta ei muutettu/)).not.toBeInTheDocument();

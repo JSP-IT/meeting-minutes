@@ -29,14 +29,14 @@ export const time = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'Expected HH:M
 /** An IANA time zone the runtime knows, e.g. Europe/Helsinki. */
 export const timeZone = z.string().max(64).refine(isTimeZone, 'Unknown time zone');
 
-/** Query of the JSP-IT Business Suite feed: the day and the time zone that defines it, both optional. */
+/** Query of the Business Suite feed: the day and the time zone that defines it, both optional. */
 export const suiteFeedQuery = z.object({ date: isoDate.optional(), tz: timeZone.optional() });
 
-/** The longest range of the JSP-IT Business Suite agenda, in days including both ends. */
+/** The longest range of the Business Suite agenda, in days including both ends. */
 export const MAX_AGENDA_DAYS = 92;
 
 /**
- * Query of the JSP-IT Business Suite agenda: the days from `from` to `to` (both required, inclusive) in the zone `tz`, and
+ * Query of the Business Suite agenda: the days from `from` to `to` (both required, inclusive) in the zone `tz`, and
  * `scope`, of which only `all` means anything.
  */
 export const suiteAgendaQuery = z
@@ -59,10 +59,10 @@ export const rfc3339 = z
       .refine((ms) => Number.isFinite(ms), 'Invalid time'),
   );
 
-/** Query of the JSP-IT Business Suite notifications: the oldest time wanted, optional. */
+/** Query of the Business Suite notifications: the oldest time wanted, optional. */
 export const suiteNotificationsQuery = z.object({ since: rfc3339.optional() });
 
-/** Query of the JSP-IT Business Suite demo data: the time zone that defines "today" for the demo dates. */
+/** Query of the Business Suite demo data: the time zone that defines "today" for the demo dates. */
 export const suiteDemoQuery = z.object({ tz: timeZone.optional() });
 
 /** The most links that PUT /api/suite/demo/links takes. */
@@ -144,6 +144,8 @@ export const loginBody = z.object({
 export const profileBody = z.object({
   name: requiredText(120).optional(),
   locale: locale.optional(),
+  /** The locale comes from the suite bar, so the dashboard already has it. */
+  fromSuite: z.boolean().optional(),
 });
 
 export const changePasswordBody = z.object({

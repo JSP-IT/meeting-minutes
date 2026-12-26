@@ -6,6 +6,8 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+## [0.11.0] - 2026-12-26
+
 ### Added
 
 - **Isolated mode** (`ISOLATED_MODE=true`) for an installation without internet or one that is kept apart from every
@@ -13,20 +15,26 @@ All notable changes to this project are documented in this file. The format is b
   suite features (also tasks in other apps, room bookings and agenda topics from other apps) are off, people sign in
   with passwords, and administrators see a badge on every page and a notice under *Settings*. When everyone has used
   single sign-on, the setup page gives an administrator a password with a code from the server's log.
-- In the example data that JSP-IT Business Suite adds, the agenda topic from Contract Reminder can link to the example
+- In the example data that Business Suite adds, the agenda topic from Contract Reminder can link to the example
   contract there. The suite gives the address.
-- Today on the JSP-IT Business Suite dashboard can tell your own meetings and action items from those of others.
-- Signing out of JSP-IT Business Suite, or of any of its apps, now signs you out here too. Before, this app stayed signed
+- Today on the Business Suite dashboard can tell your own meetings and action items from those of others.
+- Signing out of Business Suite, or of any of its apps, now signs you out here too. Before, this app stayed signed
   in, also for the next person at a shared computer. Those who run single sign-on without the suite set the back-channel
   logout address at their provider. It works for sign-ins made after the update.
 
 ### Changed
 
-- The link back to JSP-IT Business Suite is always in the header. On a phone it was only in the menu.
+- In Finnish, this app and the others of Business Suite are called by their Finnish names everywhere, as here
+  *Kokousmuistio*. Earlier the names were partly in English.
+- In the lists of other apps, the names of Staff Manager and Timesheet no longer have *JSP-* in front of them.
+- The link back to Business Suite is always in the header and says **Business Suite**, also on a phone, where it was
+  only in the menu. The other texts of the app call the suite by the same name.
 
 ### Fixed
 
-- Today on the JSP-IT Business Suite dashboard gets the same overdue action items and the same coming meetings that this
+- The app follows the language chosen in Business Suite. It opened in its own older language. The language you
+  choose here now also holds on the dashboard and in the other apps.
+- Today on the Business Suite dashboard gets the same overdue action items and the same coming meetings that this
   app counts. It had only your own, although the numbers beside it were everyone's. Overdue action items are now marked as
   overdue and not only as due. Calendar subscriptions have the same items as before.
 - On small screens the ends of the rows on the *Users* and *Meetings* pages, such as the buttons, could be outside the
@@ -279,7 +287,8 @@ First release.
 - Unit, integration and component tests; GitHub Actions CI with lint, type check, tests, build, license check,
   dependency audit and Docker smoke test; tag-triggered release workflow.
 
-[Unreleased]: https://github.com/JSP-IT/meeting-minutes/compare/v0.10.3...HEAD
+[Unreleased]: https://github.com/JSP-IT/meeting-minutes/compare/v0.11.0...HEAD
+[0.11.0]: https://github.com/JSP-IT/meeting-minutes/compare/v0.10.3...v0.11.0
 [0.10.3]: https://github.com/JSP-IT/meeting-minutes/compare/v0.10.2...v0.10.3
 [0.10.2]: https://github.com/JSP-IT/meeting-minutes/compare/v0.10.1...v0.10.2
 [0.10.1]: https://github.com/JSP-IT/meeting-minutes/compare/v0.10.0...v0.10.1

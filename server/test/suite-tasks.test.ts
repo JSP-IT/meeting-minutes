@@ -1,4 +1,4 @@
-// Action items as tasks in other JSP-IT Business Suite apps: the person's tokens kept with the session and refreshed,
+// Action items as tasks in other Business Suite apps: the person's tokens kept with the session and refreshed,
 // the calls to the other apps (fakes on local HTTP servers) and how their answers are handled. No network access.
 import { createServer, type IncomingMessage, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
@@ -178,9 +178,9 @@ describe('SUITE_TASK_URLS', () => {
   });
 
   it('names apps by their internal host name', () => {
-    expect(nameForUrl('http://business-checklists:3000')).toBe('Business Checklists');
-    expect(nameForUrl('https://employee-onboarding.internal')).toBe('Employee Onboarding');
-    expect(nameForUrl('http://10.0.0.7:8080')).toBe('10.0.0.7');
+    expect(nameForUrl('http://business-checklists:3000', 'en')).toBe('Business Checklists');
+    expect(nameForUrl('https://employee-onboarding.internal', 'en')).toBe('Employee Onboarding');
+    expect(nameForUrl('http://10.0.0.7:8080', 'en')).toBe('10.0.0.7');
   });
 });
 
@@ -335,8 +335,8 @@ describe('targets', () => {
     expect(res.json()).toEqual({
       signIn: false,
       sources: [
-        { app: 'business-checklists', name: 'Business Checklists', state: 'ok', targets: checklistTargets.targets },
-        { app: 'employee-onboarding', name: 'Employee Onboarding', state: 'ok', targets: onboardingTargets.targets },
+        { app: 'business-checklists', name: 'Tarkistuslistat', state: 'ok', targets: checklistTargets.targets },
+        { app: 'employee-onboarding', name: 'Perehdytys', state: 'ok', targets: onboardingTargets.targets },
       ],
     });
     const r = checklists.received[0]!;
@@ -397,8 +397,8 @@ describe('targets', () => {
   });
 
   it('checks the shape of untrusted targets', () => {
-    expect(parseTargets(null)).toBeNull();
-    expect(parseTargets({ contract: '1', app: 'x', targets: [] })).toBeNull();
+    expect(parseTargets(null, 'en')).toBeNull();
+    expect(parseTargets({ contract: '1', app: 'x', targets: [] }, 'en')).toBeNull();
     const parsed = parseTargets({
       contract: 1,
       app: 'business-checklists',
@@ -413,7 +413,7 @@ describe('targets', () => {
         { id: 'html', title: '<img src=x onerror=alert(1)>', detail: '<b>kept as text</b>' },
         ...Array.from({ length: 200 }, (_, i) => ({ id: `t${i}`, title: `T${i}`, detail: '' })),
       ],
-    });
+    }, 'en');
     expect(parsed!.name).toBe('Business Checklists');
     expect(parsed!.targets.slice(0, 2)).toEqual([
       { id: 'new', title: 'New one-off checklist', detail: '' },
@@ -511,8 +511,9 @@ describe('sending an action item as a task', () => {
   });
 
   it('keeps the name an app outside the suite answers with', () => {
-    expect(parseTargets({ contract: 1, app: 'my-own-app', name: 'Oma sovellus', targets: [] })!.name).toBe('Oma sovellus');
-    expect(parseTargets({ contract: 1, app: 'employee-onboarding', name: 'Perehdytys', targets: [] })!.name).toBe('Employee Onboarding');
+    expect(parseTargets({ contract: 1, app: 'my-own-app', name: 'Oma sovellus', targets: [] }, 'fi')!.name).toBe('Oma sovellus');
+    expect(parseTargets({ contract: 1, app: 'employee-onboarding', name: 'Perehdytys', targets: [] }, 'en')!.name).toBe('Employee Onboarding');
+    expect(parseTargets({ contract: 1, app: 'employee-onboarding', name: 'Employee Onboarding', targets: [] }, 'fi')!.name).toBe('Perehdytys');
   });
 
   it('sends again with the same key, keeps one record and its first time, and leaves the status alone', async () => {

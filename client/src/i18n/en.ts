@@ -14,8 +14,7 @@ export const en = {
   'nav.signOut': 'Sign out',
   'nav.openMenu': 'Open menu',
   'nav.closeMenu': 'Close menu',
-  'nav.suite': 'JSP-IT Business Suite',
-  'nav.suiteShort': 'Suite',
+  'nav.suite': 'Business Suite',
 
   'common.save': 'Save',
   'common.saving': 'Saving…',
@@ -328,7 +327,7 @@ export const en = {
   'users.you': 'you',
 
   'settings.title': 'Settings',
-  'settings.isolated': 'Isolated mode: this app makes no outbound connections. Single sign-on and the features of JSP-IT Business Suite are off, also tasks in other apps, room bookings and agenda topics from other apps.',
+  'settings.isolated': 'Isolated mode: this app makes no outbound connections. Single sign-on and the features of Business Suite are off, also tasks in other apps, room bookings and agenda topics from other apps.',
   'settings.profile': 'Your profile',
   'settings.appearance': 'Appearance',
   'settings.password': 'Change password',

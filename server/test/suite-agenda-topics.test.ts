@@ -1,4 +1,4 @@
-// Agenda topics from the upcoming items of other JSP-IT Business Suite apps (SUITE_AGENDA_URLS): the calls to their
+// Agenda topics from the upcoming items of other Business Suite apps (SUITE_AGENDA_URLS): the calls to their
 // agenda endpoints (fakes on local HTTP servers), how their answers are handled, and the topics made of them. No
 // network access.
 import { createServer, type IncomingMessage, type Server } from 'node:http';
@@ -235,12 +235,14 @@ describe('SUITE_AGENDA_URLS', () => {
   });
 
   it('names the suite’s apps by their host names', () => {
-    expect(nameForUrl('http://contracts:8080')).toBe('Contract Reminder');
-    expect(nameForUrl('http://equipment:8080')).toBe('Equipment Checkout');
-    expect(nameForUrl('http://handover-log:8080')).toBe('Handover Log');
-    expect(nameForUrl('http://staff:8080')).toBe('JSP-StaffManager');
-    expect(nameForUrl('http://timesheet:8080')).toBe('JSP-Timesheet');
-    expect(nameForUrl('http://10.0.0.7:8080')).toBe('10.0.0.7');
+    expect(nameForUrl('http://contracts:8080', 'en')).toBe('Contract Reminder');
+    expect(nameForUrl('http://equipment:8080', 'en')).toBe('Equipment Checkout');
+    expect(nameForUrl('http://handover-log:8080', 'en')).toBe('Handover Log');
+    expect(nameForUrl('http://staff:8080', 'en')).toBe('Staff Manager');
+    expect(nameForUrl('http://timesheet:8080', 'en')).toBe('Timesheet');
+    expect(nameForUrl('http://10.0.0.7:8080', 'en')).toBe('10.0.0.7');
+    expect(nameForUrl('http://contracts:8080', 'fi')).toBe('Sopimusmuistuttaja');
+    expect(nameForUrl('http://staff:8080', 'fi')).toBe('Henkilöstö');
   });
 });
 

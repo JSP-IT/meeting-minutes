@@ -1,4 +1,4 @@
-// "Add from other apps": agenda topics from the upcoming items of other JSP-IT Business Suite apps (SUITE_AGENDA_URLS).
+// "Add from other apps": agenda topics from the upcoming items of other Business Suite apps (SUITE_AGENDA_URLS).
 // The web client talks only to these routes (session cookie and CSRF header like every other route); the server calls
 // the other apps with the person's own access token, which never reaches the browser.
 import type { FastifyInstance } from 'fastify';

@@ -25,7 +25,7 @@ export interface AuthStatus {
   localLogin?: boolean;
   /** Single sign-on is on; providerName is the name for the sign-in button, or null for a generic text. */
   sso?: { providerName: string | null } | null;
-  /** Address of the JSP-IT Business Suite dashboard, or null. */
+  /** Address of the Business Suite dashboard, or null. */
   suiteUrl?: string | null;
   /** The signed-in user can change their own password. */
   canChangePassword?: boolean;
@@ -33,17 +33,17 @@ export interface AuthStatus {
   ssoAuto?: boolean;
   /** Single sign-on only and the person has just signed out: the sign-in page says so and waits for a click. */
   signedOut?: boolean;
-  /** Action items can be sent as tasks to other JSP-IT Business Suite apps. */
+  /** Action items can be sent as tasks to other Business Suite apps. */
   suiteTasks?: boolean;
   /** Meeting rooms can be booked from Office Booking. */
   suiteBooking?: boolean;
   /** The suite bar (notification bell and messages) may be shown: ask /api/suite-bar. */
   suiteBar?: boolean;
-  /** Agenda topics can be added from the other JSP-IT Business Suite apps' upcoming items. */
+  /** Agenda topics can be added from the other Business Suite apps' upcoming items. */
   suiteAgenda?: boolean;
 }
 
-/** An administrators' message of the JSP-IT Business Suite, shown as a banner. */
+/** An administrators' message of the Business Suite, shown as a banner. */
 export interface SuiteBarMessage {
   id: number;
   severity: 'info' | 'warning';
@@ -58,6 +58,8 @@ export interface SuiteBarState {
   complete: boolean;
   panelUrl: string;
   messages: SuiteBarMessage[];
+  /** The language the person has chosen in the suite; missing when there is none. */
+  language?: Locale;
 }
 
 export interface MeetingSummary {
@@ -84,7 +86,7 @@ export interface AgendaItem {
   source?: AgendaSource | null;
 }
 
-/** An item of another JSP-IT Business Suite app's agenda. Text is plain text; `url` is '' without a link. */
+/** An item of another Business Suite app's agenda. Text is plain text; `url` is '' without a link. */
 export interface AgendaSource {
   app: string;
   appName: string;
@@ -153,7 +155,7 @@ export interface ActionItem {
   sentTasks?: SentTask[];
 }
 
-/** An action item sent as a task to another JSP-IT Business Suite app. `url` is '' when there is no link. */
+/** An action item sent as a task to another Business Suite app. `url` is '' when there is no link. */
 export interface SentTask {
   app: string;
   appName: string;

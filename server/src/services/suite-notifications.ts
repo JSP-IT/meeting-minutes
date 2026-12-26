@@ -1,9 +1,10 @@
-// The person's notifications for the JSP-IT Business Suite dashboard's bell and notification panel (integration
+// The person's notifications for the Business Suite dashboard's bell and notification panel (integration
 // contract version 1, "Notifications endpoint"). Only what the person must do or know, from data the app keeps.
 import type { SessionUser } from '../auth/sessions.ts';
 import { formatDate, type Lang } from '../export/labels.ts';
 import type { AppContext } from '../http.ts';
 import { addDays, formatInZone, localDate, serverTimeZone, startOfDayInZone } from './dates.ts';
+import { suiteAppName } from './suite-apps.ts';
 import { clip } from './suite-feed.ts';
 
 /** At most this many notifications in an answer, the newest. */
@@ -115,7 +116,7 @@ export function suiteNotifications(ctx: AppContext, user: SessionUser, lang: Lan
           id: `sent_task_done:${t.id}:${t.app}`,
           kind: 'sent_task_done',
           severity: 'info',
-          title: clip(fill(l.done, { app: t.appName, title: t.title }), 160),
+          title: clip(fill(l.done, { app: suiteAppName(t.app, lang, t.appName), title: t.title }), 160),
           detail: meeting(t.meetingTitle),
           time: '',
           url: `${publicUrl}/meetings/${t.meetingId}?tab=actions`,

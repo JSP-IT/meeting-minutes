@@ -4,18 +4,19 @@
 [![Release](https://img.shields.io/github/v/release/JSP-IT/meeting-minutes)](https://github.com/JSP-IT/meeting-minutes/releases)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
-> **Part of [JSP-IT Business Suite](https://github.com/JSP-IT/jsp-business-suite)**: JSP-IT business apps as one self-hosted suite, with single sign-on, a shared dashboard and one Docker Compose setup. Meeting Minutes also works on its own, as described below.
+> **Part of [Business Suite](https://github.com/JSP-IT/jsp-business-suite)**: JSP-IT business apps as one self-hosted suite, with single sign-on, a shared dashboard and one Docker Compose setup. Meeting Minutes also works on its own, as described below.
 
 A lightweight, self-hosted application for **meeting minutes, decisions and action items**, built for small and
 medium-sized businesses. Plan a meeting from a template, write the minutes during the meeting, record decisions,
 assign action items with deadlines, follow them through to completion and export clean minutes as **PDF** or
-**Markdown**. The interface is available in **Finnish and English**, in light and dark themes.
+**Markdown**. The interface is available in **Finnish and English**, in light and dark themes. In Finnish the app is
+called *Kokousmuistio*.
 
 Everything runs on your own server with a single SQLite file. No external AI services, paid APIs or telemetry.
 
 ![Dashboard with upcoming meetings, open and overdue action items and recent decisions](docs/screenshots/dashboard.png)
 
-> **Status: v0.10.3.** A new action item never gets the task of a deleted one. Version 0.10.2 showed the new suite apps JSP-StaffManager and JSP-Timesheet by their names. Version 0.10.1 made the English sample data English throughout. Version 0.10.0 added Finnish sample data (`seed-cli --lang fi`) and named the other suite apps by their English product names in every language, and 0.9.0 added agenda topics from the other suite apps' upcoming items: contract deadlines, document renewals, loans, handover follow-ups, checklist deadlines and bookings. Version 0.8.0 told the suite dashboard's notification bell about the person's action items that are due soon or late and about tasks done in other apps, and showed the suite's bell and the administrators' messages in the app, 0.7.0 added booking a meeting room from Office Booking for a meeting and following the status of action items sent as tasks to other apps, 0.6.0 moving with all its data to another [JSP-IT Business Suite](https://github.com/JSP-IT/jsp-business-suite) installation, 0.5.0 sending action items as tasks to Business Checklists and Employee Onboarding, 0.4.0 removable demo data and the person's agenda over a range of days, 0.3.0 the suite dashboard's feed, and 0.2.0 single sign-on (OpenID Connect) and the suite integration. See the [changelog](CHANGELOG.md).
+> **Status: v0.11.0.** One language and one sign-out with the suite, and an isolated mode for closed networks. A new action item never gets the task of a deleted one. Version 0.10.2 showed the new suite apps Staff Manager and Timesheet by their names. Version 0.10.1 made the English sample data English throughout. Version 0.10.0 added Finnish sample data (`seed-cli --lang fi`) and named the other suite apps by their English product names in every language, and 0.9.0 added agenda topics from the other suite apps' upcoming items: contract deadlines, document renewals, loans, handover follow-ups, checklist deadlines and bookings. Version 0.8.0 told the suite dashboard's notification bell about the person's action items that are due soon or late and about tasks done in other apps, and showed the suite's bell and the administrators' messages in the app, 0.7.0 added booking a meeting room from Office Booking for a meeting and following the status of action items sent as tasks to other apps, 0.6.0 moving with all its data to another [Business Suite](https://github.com/JSP-IT/jsp-business-suite) installation, 0.5.0 sending action items as tasks to Business Checklists and Employee Onboarding, 0.4.0 removable demo data and the person's agenda over a range of days, 0.3.0 the suite dashboard's feed, and 0.2.0 single sign-on (OpenID Connect) and the suite integration. See the [changelog](CHANGELOG.md).
 
 ## Contents
 
@@ -27,7 +28,7 @@ Everything runs on your own server with a single SQLite file. No external AI ser
 - [Integrations with other JSP-IT applications](#integrations-with-other-jsp-it-applications)
 - [Configuration](#configuration)
 - [Roles and permissions](#roles-and-permissions)
-- [Single sign-on and JSP-IT Business Suite](#single-sign-on-and-jsp-it-business-suite)
+- [Single sign-on and Business Suite](#single-sign-on-and-business-suite)
 - [Architecture](#architecture)
 - [Security](#security)
 - [Backup and restore](#backup-and-restore)
@@ -60,8 +61,8 @@ Everything runs on your own server with a single SQLite file. No external AI ser
 - **Single sign-on**: optional sign-in through an OpenID Connect provider such as Keycloak, and a summary, the
   day's meetings and action items, the person's agenda, removable demo data, action items as tasks in other apps
   with their status, meeting rooms from Office Booking, agenda topics from the other apps' upcoming items, the
-  suite's notification bell and administrators' messages, and moving to another installation for the [JSP-IT Business Suite](https://github.com/JSP-IT/jsp-business-suite). See
-  [Single sign-on and JSP-IT Business Suite](#single-sign-on-and-jsp-it-business-suite).
+  suite's notification bell and administrators' messages, and moving to another installation for the [Business Suite](https://github.com/JSP-IT/jsp-business-suite). See
+  [Single sign-on and Business Suite](#single-sign-on-and-business-suite).
 
 ## Screenshots
 
@@ -92,7 +93,7 @@ Open <http://localhost:3000>. On the first visit the app asks you to create the 
 The database lives in the `meeting-minutes-data` volume.
 
 Ready-made images for `linux/amd64` and `linux/arm64` are published with each release as
-`ghcr.io/jsp-it/meeting-minutes:<version>` (for example `0.10.3`, or `0.10` for the latest 0.10 release).
+`ghcr.io/jsp-it/meeting-minutes:<version>` (for example `0.11.0`, or `0.11` for the latest 0.11 release).
 
 To try it with sample data instead (three demo users, templates and meetings), load it before creating any
 account (`--lang fi` loads the Finnish version):
@@ -116,7 +117,7 @@ Download `meeting-minutes-vX.Y.Z.tar.gz` from [Releases](https://github.com/JSP-
 it against `SHA256SUMS`, then:
 
 ```bash
-tar xzf meeting-minutes-v0.10.3.tar.gz && cd meeting-minutes-v0.10.3
+tar xzf meeting-minutes-v0.11.0.tar.gz && cd meeting-minutes-v0.11.0
 npm ci --omit=dev --workspace=server
 cd server && NODE_ENV=production COOKIE_SECURE=false node dist/index.js
 ```
@@ -179,7 +180,7 @@ All endpoints are listed in [docs/api.md](docs/api.md).
 
 ## Operating Modes and Deployment Options
 
-Meeting Minutes works on its own, without JSP-IT Business Suite: one server with its own accounts, used with a browser.
+Meeting Minutes works on its own, without Business Suite: one server with its own accounts, used with a browser.
 That is the default, and until you set up single sign-on or the suite it connects to no other server.
 
 | Mode | Support | In this app |
@@ -188,7 +189,7 @@ That is the default, and until you set up single sign-on or the suite it connect
 | Server | Supported | The only way to run it: one process or container, with its SQLite file. |
 | Local | Not supported | Minutes are kept for everyone on the server, never only in one browser. The server itself can run on your own computer. |
 | Offline | Not supported | Writing the minutes needs a connection to the app's server. The internet is not needed. |
-| Isolated | Supported **from the next release** | `ISOLATED_MODE=true` stops every outbound connection. See [Isolated mode](#isolated-mode). |
+| Isolated | Supported | `ISOLATED_MODE=true` stops every outbound connection. See [Isolated mode](#isolated-mode). |
 | Headless | Not applicable | There is no command-line tool, as people write the minutes. Scripts can use the [JSON API](#using-the-api), for example to fetch a PDF. |
 | Suite-integrated | Supported | Single sign-on, the dashboard, tasks, meeting rooms and agenda topics. See [Integrations](#integrations-with-other-jsp-it-applications). |
 
@@ -197,7 +198,7 @@ That is the default, and until you set up single sign-on or the suite it connect
 | Needs a server | Yes, your own: Docker, or Node.js 24. One process per database. |
 | Internet | Not needed in use, when the single sign-on provider and the other apps are in your own network or not used |
 | Local network | From the browsers to the server, and from the server to the other apps that you have set |
-| Sign-in | Email and password, [single sign-on](#single-sign-on-and-jsp-it-business-suite), or both |
+| Sign-in | Email and password, [single sign-on](#single-sign-on-and-business-suite), or both |
 | Where the data is | In one SQLite file on the server (`DATABASE_PATH`; in Docker the volume `meeting-minutes-data`) |
 | Data this app owns | Meetings with their agendas, participants and minutes, decisions, action items and templates |
 | Synchronization | None. Every browser uses the same server. A room booking follows its meeting, one way. |
@@ -272,11 +273,11 @@ Every integration is optional, and its buttons appear only when its setting is g
 | --- | --- | --- | --- |
 | Business Checklists, Employee Onboarding | [**Action items as tasks**](#action-items-as-tasks-in-other-apps), from this app | Out: title, details, deadline, responsible person's email, link to the meeting. Back: the task's link and whether it is done. | `SUITE_TASK_URLS`; a role in the other app |
 | Office Booking | [**Meeting rooms**](#meeting-rooms-from-office-booking), both ways | In: the rooms and whether they are free. Out: the meeting's title, time and link, and later changes. | `SUITE_BOOKING_URL`; a role in Office Booking |
-| Contract Reminder, Document Expiry Tracker, Business Checklists, Office Booking, Employee Onboarding, Quotation Calculator, Equipment Checkout, Handover Log, Cashflow Planner, JSP-StaffManager, Business Calendar | [**Agenda topics**](#agenda-topics-from-other-apps), to this app | Title, date, details and link of the coming items the person sees there | `SUITE_AGENDA_URLS`; a role in the other app |
+| Contract Reminder, Document Expiry Tracker, Business Checklists, Office Booking, Employee Onboarding, Quotation Calculator, Equipment Checkout, Handover Log, Cashflow Planner, Staff Manager, Business Calendar | [**Agenda topics**](#agenda-topics-from-other-apps), to this app | Title, date, details and link of the coming items the person sees there | `SUITE_AGENDA_URLS`; a role in the other app |
 | Business Calendar | **Meetings and deadlines**, from this app | The person's meetings and own action items, with links | Single sign-on; `SUITE_AGENDA_URLS` in Business Calendar |
-| JSP-IT Business Suite | **Dashboard**, from this app | The person's counts, meetings and action items of the day, and notifications | Single sign-on |
-| JSP-IT Business Suite | [**Bell and messages**](#notifications-and-messages-in-the-suite), to this app | Number of unread notifications, and the administrators' messages | `SUITE_URL` |
-| JSP-IT Business Suite | **Example data, [export and import](#moving-to-another-suite-installation)**, both ways | Example records; all of the app's own data as one JSON document | Single sign-on, administrator |
+| Business Suite | **Dashboard**, from this app | The person's counts, meetings and action items of the day, and notifications | Single sign-on |
+| Business Suite | [**Bell and messages**](#notifications-and-messages-in-the-suite), to this app | Number of unread notifications, and the administrators' messages | `SUITE_URL` |
+| Business Suite | **Example data, [export and import](#moving-to-another-suite-installation)**, both ways | Example records; all of the app's own data as one JSON document | Single sign-on, administrator |
 
 **Files:** minutes as PDF and Markdown, for any program. There is no file import in the app.
 
@@ -290,7 +291,7 @@ meeting moves to 13, the booking moves too, or the page says why it could not.
 Reminder, and the topic on the agenda links to the contract.
 
 - **Configuration:** the settings are in [Configuration](#configuration), and each feature is described in detail under
-  [Single sign-on and JSP-IT Business Suite](#single-sign-on-and-jsp-it-business-suite).
+  [Single sign-on and Business Suite](#single-sign-on-and-business-suite).
 - **Sign-in and roles:** every call has the signed-in person's own access token, so the other app applies the person's own
   role. Using the features here needs the editor or administrator role, and a sign-in through single sign-on. There are
   no shared service accounts.
@@ -322,16 +323,16 @@ All settings are environment variables; see [.env.example](.env.example).
 | `TZ` | system | Time zone that decides when an action item becomes overdue, and of meeting times in the suite feed and agenda |
 | `LOG_LEVEL` | `info` | `fatal`, `error`, `warn`, `info`, `debug` |
 | `PUBLIC_URL` | – | The app's public address, for example `https://meetings.example.com`. Required with `OIDC_ISSUER`: the sign-in redirect addresses and the suite summary, feed and agenda links are built from it. |
-| `OIDC_ISSUER` | – | Single sign-on provider, for example `https://auth.example.com/realms/jsp-suite`. Turns single sign-on on; needs `PUBLIC_URL`. See [Single sign-on](#single-sign-on-and-jsp-it-business-suite). |
+| `OIDC_ISSUER` | – | Single sign-on provider, for example `https://auth.example.com/realms/jsp-suite`. Turns single sign-on on; needs `PUBLIC_URL`. See [Single sign-on](#single-sign-on-and-business-suite). |
 | `OIDC_CLIENT_ID` | `meeting-minutes` | The app's client id at the provider. |
 | `OIDC_CLIENT_SECRET` | – | The client secret (or `OIDC_CLIENT_SECRET_FILE`, a file that holds it). |
-| `OIDC_PROVIDER_NAME` | – | Name on the sign-in button, for example `JSP-IT Business Suite`. |
+| `OIDC_PROVIDER_NAME` | – | Name on the sign-in button, for example `Business Suite`. |
 | `AUTH_LOCAL_LOGIN` | `true` | `false` turns off password sign-in, the first-run setup page and user and password management when single sign-on is on. |
-| `SUITE_URL` | – | Address of the JSP-IT Business Suite dashboard. The link back to it is first in the sidebar, or in the top bar on small screens. With single sign-on it also turns on the [suite bar](#notifications-and-messages-in-the-suite) (the bell and the administrators' messages). |
+| `SUITE_URL` | – | Address of the Business Suite dashboard. The link back to it is first in the sidebar, or in the top bar on small screens (on phones on a row of its own). With single sign-on it also turns on the [suite bar](#notifications-and-messages-in-the-suite) (the bell and the administrators' messages). |
 | `SUITE_INTERNAL_URL` | `SUITE_URL` | The dashboard's address for calls from this server (the suite bar), for example `http://portal:8080` inside the suite's network. |
-| `SUITE_TASK_URLS` | – | Internal base URLs of the JSP-IT Business Suite apps that take action items as tasks, comma separated, for example `http://business-checklists:3000,http://employee-onboarding:8000`. Needs single sign-on; empty hides the feature. See [Action items as tasks](#action-items-as-tasks-in-other-apps). |
+| `SUITE_TASK_URLS` | – | Internal base URLs of the Business Suite apps that take action items as tasks, comma separated, for example `http://business-checklists:3000,http://employee-onboarding:8000`. Needs single sign-on; empty hides the feature. See [Action items as tasks](#action-items-as-tasks-in-other-apps). |
 | `SUITE_BOOKING_URL` | – | Internal base URL of Office Booking, for example `http://office-booking:8080`, to book meeting rooms for meetings. Needs single sign-on; empty hides the feature. See [Meeting rooms from Office Booking](#meeting-rooms-from-office-booking). |
-| `SUITE_AGENDA_URLS` | – | Internal base URLs of the JSP-IT Business Suite apps whose upcoming items can become agenda topics, comma separated, for example `http://contracts:8080,http://documents:8080`. This app itself is left out of the list. Needs single sign-on; empty hides the feature. See [Agenda topics from other apps](#agenda-topics-from-other-apps). |
+| `SUITE_AGENDA_URLS` | – | Internal base URLs of the Business Suite apps whose upcoming items can become agenda topics, comma separated, for example `http://contracts:8080,http://documents:8080`. This app itself is left out of the list. Needs single sign-on; empty hides the feature. See [Agenda topics from other apps](#agenda-topics-from-other-apps). |
 | `ISOLATED_MODE` | `false` | `true`: no connections to other servers at all, whatever the settings above say. `true` or `false`; anything else stops the start. See [Isolated mode](#isolated-mode). |
 
 Administrators set the **organization name** shown on exported minutes under *Settings*.
@@ -351,10 +352,10 @@ Administrators set the **organization name** shown on exported minutes under *Se
 
 The server enforces these permissions; the interface only hides what a user cannot do.
 
-## Single sign-on and JSP-IT Business Suite
+## Single sign-on and Business Suite
 
 The app can sign people in through an OpenID Connect provider such as Keycloak, Microsoft Entra ID or any other
-standard provider. In [JSP-IT Business Suite](https://github.com/JSP-IT/jsp-business-suite) this is set up for you:
+standard provider. In [Business Suite](https://github.com/JSP-IT/jsp-business-suite) this is set up for you:
 one sign-in for all the suite's apps, the suite dashboard shows the app's numbers and the person's meetings and
 action items for the day, an administrator can fill the app with example data and remove it again, and the suite
 moves the app's data to another installation.
@@ -439,6 +440,10 @@ banners at the top of the page, each with **Dismiss**. A dismissed message is go
   again every five minutes while it is visible; the server keeps the dashboard's answer for a minute per session and
   waits at most 3 seconds for it. Dismissing (`POST /api/suite-bar/messages/<id>/dismiss`, with the CSRF header) is
   forwarded the same way.
+- **One language in the whole suite.** The app follows the language chosen on the dashboard or in any app: the
+  dashboard's links open it in that language (`/auth/oidc/login?lang=fi` or `en`), and the bar's answer turns an open
+  page, texts in place. It is saved as the person's language. When the person uses this app's own switch, this server
+  tells the dashboard (`PUT /api/suite-bar/language`, at most 3 seconds; a failure does not stop the switch).
 - **Nothing breaks.** Without `SUITE_URL` or single sign-on, for a password session or one from before version
   0.8.0, when the token cannot be refreshed, and when the dashboard is down, slow or answers something unexpected,
   the page shows only the link back to the dashboard, as before; it never asks the person to sign in for the bar.
@@ -450,7 +455,7 @@ banners at the top of the page, each with **Dismiss**. A dismissed message is go
 
 ### Moving to another suite installation
 
-JSP-IT Business Suite moves everything this app holds to another installation, for example from a hosted suite to
+Business Suite moves everything this app holds to another installation, for example from a hosted suite to
 your own server: templates, meetings with their agenda, minutes, participants, decisions and action items, which
 action items were sent as tasks to which app (with the tasks' status), the meetings' room bookings, which agenda topics came from which app's item (with the link), the organization name and the people they refer to. The suite's
 dashboard exports the data of every app into one package and imports it into the apps of a new, empty installation;
@@ -458,7 +463,7 @@ the records keep their ids, so links between the apps keep working, and the link
 moved to the new addresses. Demo data, passwords, sessions and tokens are not moved. People are matched by email
 address and sign in to the new installation with single sign-on as before. See the
 [suite's README](https://github.com/JSP-IT/jsp-business-suite#readme) and the
-[API reference](docs/api.md#jsp-it-business-suite-export-and-import).
+[API reference](docs/api.md#business-suite-export-and-import).
 
 ### Action items as tasks in other apps
 
