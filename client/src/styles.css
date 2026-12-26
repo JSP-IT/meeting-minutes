@@ -548,6 +548,7 @@ a:hover {
 }
 .page-header__actions {
   display: flex;
+  flex-wrap: wrap;
   gap: 8px;
 }
 
@@ -596,9 +597,11 @@ a:hover {
 .card--tabs {
   padding: 0;
 }
+/* A table that is too wide scrolls here, not the page. The position keeps its hidden texts inside too. */
 .table-card {
+  position: relative;
   padding: 0;
-  overflow: hidden;
+  overflow: auto;
 }
 
 .empty {
@@ -1282,6 +1285,10 @@ fieldset:disabled textarea {
   gap: 10px;
   align-items: center;
 }
+/* Beside the button in a row that does not wrap. */
+.filters__row:not(.filters__row--wrap) .search-input {
+  min-width: 0;
+}
 .filters__row--wrap {
   flex-wrap: wrap;
   align-items: flex-end;
@@ -1331,6 +1338,9 @@ fieldset:disabled textarea {
   justify-content: flex-end;
   flex-wrap: wrap;
 }
+.table__email {
+  overflow-wrap: anywhere;
+}
 .table select {
   min-height: 34px;
   padding: 4px 8px;
@@ -1340,7 +1350,15 @@ fieldset:disabled textarea {
   color: var(--muted);
 }
 
+.table .inline-form {
+  flex-wrap: wrap;
+}
+
 @media (max-width: 760px) {
+  .table--responsive,
+  .table--responsive tbody {
+    display: block;
+  }
   .table--responsive thead {
     position: absolute;
     width: 1px;
@@ -1361,6 +1379,17 @@ fieldset:disabled textarea {
     padding: 2px 0;
     border: 0;
     text-align: right;
+    overflow-wrap: anywhere;
+  }
+  /* The label on the left, and everything in the cell under each other on the right. */
+  .table--responsive td[data-label] {
+    display: grid;
+    grid-template-columns: fit-content(40%) minmax(0, 1fr);
+    gap: 2px 12px;
+  }
+  .table--responsive td[data-label] > * {
+    grid-column: 2;
+    justify-self: end;
   }
   .table--responsive td::before {
     content: attr(data-label);

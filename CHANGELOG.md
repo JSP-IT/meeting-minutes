@@ -29,6 +29,8 @@ All notable changes to this project are documented in this file. The format is b
 - Today on the JSP-IT Business Suite dashboard gets the same overdue action items and the same coming meetings that this
   app counts. It had only your own, although the numbers beside it were everyone's. Overdue action items are now marked as
   overdue and not only as due. Calendar subscriptions have the same items as before.
+- On small screens the ends of the rows on the *Users* and *Meetings* pages, such as the buttons, could be outside the
+  screen, and the page could scroll sideways. Everything now fits, or the table scrolls by itself.
 
 ## [0.10.3] - 2026-12-26
 
