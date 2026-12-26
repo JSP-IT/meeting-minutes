@@ -179,7 +179,7 @@ describe('suite export and import', () => {
     const { t: source, ofDemo, demoAssigned, inDemoMeeting } = await filledApp();
     const doc = await exportOf(source);
 
-    expect(doc).toMatchObject({ contract: 1, app: CLIENT_ID, format: FORMAT, formatVersion: 1, appVersion: '0.10.2' });
+    expect(doc).toMatchObject({ contract: 1, app: CLIENT_ID, format: FORMAT, formatVersion: 1, appVersion: '0.10.3' });
     expect(Date.parse(doc.exportedAt)).toBe(source.clock.now.getTime());
     expect(doc.counts).toEqual({ templates: 1, meetings: 3, decisions: 2, actionItems: 3 });
     expect(doc.data.settings).toEqual({ organizationName: ADMIN.organizationName });
