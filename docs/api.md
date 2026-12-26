@@ -439,8 +439,9 @@ are asked in parallel, and one app failing never hides the others.
 }
 ```
 
-with `Idempotency-Key: meeting-minutes:action:<action item id>:<app>`, `Authorization: Bearer <the person's access
-token>` and `Accept-Language` in the person's language.
+with `Idempotency-Key: meeting-minutes:action:<action item id>-<random part>:<app>`, `Authorization: Bearer <the
+person's access token>` and `Accept-Language` in the person's language. The random part belongs to the action item for
+good, so that a new action item never gets the task of a deleted one with the same number.
 
 - `title` is the action item's title, shortened to 160 characters with an ellipsis; `detail` is the full title
   when it was shortened, followed by the action item's details, at most 2000 characters.
@@ -509,7 +510,7 @@ rights there. Each call has a time limit of 5 seconds.
   "capacity", "available", "reason", "message" }] }`; a room that cannot be booked has Office Booking's `reason`
   (such as `booked` or `over_capacity`) and `message`.
 - `POST` sends `{ resource, start, end, title, attendees, private: false, source: { app: "meeting-minutes", title,
-  url } }` with `Idempotency-Key: meeting-minutes:meeting:<meeting id>:booking:<n>`, where `n` starts at 1 and grows
+  url } }` with `Idempotency-Key: meeting-minutes:meeting:<meeting id>-<random part>:booking:<n>`, where `n` starts at 1 and grows
   when the meeting is booked again after a cancellation. A lost answer and a second request give the same booking.
   `source.title` is the meeting's title and date, `source.url` the meeting's page, so that the booking links back.
 - The answers are `200` with a state, as for tasks: `ok` with the whole `meeting`; `sign_in`, `forbidden`,

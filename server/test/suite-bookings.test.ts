@@ -160,6 +160,12 @@ async function bookedMeeting(c: Client, id = '41', fields: Record<string, unknow
 }
 
 const rowOf = (t: TestApp, meetingId: number) => t.db.prepare('SELECT * FROM meeting_bookings WHERE meeting_id = ?').get(meetingId) as Record<string, unknown> | undefined;
+/** The Idempotency-Key of the meeting's nth booking: the meeting's number and its own random part. */
+const bookingKey = (t: TestApp, meetingId: number, attempt: number) => {
+  const { send_key: random } = t.db.prepare('SELECT send_key FROM meetings WHERE id = ?').get(meetingId) as { send_key: string };
+  expect(random).toMatch(/^[0-9a-f]{8}$/);
+  return `meeting-minutes:meeting:${meetingId}-${random}:booking:${attempt}`;
+};
 const put = (c: Client, id: number, fields: Record<string, unknown>) => c.put(`/api/meetings/${id}`, { ...MEETING, ...fields });
 
 // ---- Tests ----------------------------------------------------------------------------------------
@@ -299,7 +305,7 @@ describe('booking a room for a meeting', () => {
     });
     const [call] = ob.received;
     expect(call!.headers.authorization).toBe(`Bearer ${token}`);
-    expect(call!.headers['idempotency-key']).toBe(`meeting-minutes:meeting:${m.id}:booking:1`);
+    expect(call!.headers['idempotency-key']).toBe(bookingKey(t, m.id, 1));
     expect(call!.body).toEqual({
       resource: '7',
       ...slot,
@@ -340,12 +346,12 @@ describe('booking a room for a meeting', () => {
     const { client } = await signIn(t);
     const m = await meeting(client);
     ob.answers.set('POST /api/suite/bookings', (r) =>
-      r.headers['idempotency-key'] === `meeting-minutes:meeting:${m.id}:booking:1`
+      r.headers['idempotency-key'] === bookingKey(t, m.id, 1)
         ? { status: 422, body: { error: 'idempotency_key_reused', message: 'The key was used for another request.' } }
         : booked('42', r),
     );
     expect((await client.post(`/api/meetings/${m.id}/room-booking`, { resource: ROOM.id })).json()).toMatchObject({ state: 'ok' });
-    expect(ob.received.map((r) => r.headers['idempotency-key'])).toEqual([`meeting-minutes:meeting:${m.id}:booking:1`, `meeting-minutes:meeting:${m.id}:booking:2`]);
+    expect(ob.received.map((r) => r.headers['idempotency-key'])).toEqual([bookingKey(t, m.id, 1), bookingKey(t, m.id, 2)]);
     expect(rowOf(t, m.id)).toMatchObject({ booking_id: '42', attempt: 2 });
   });
 });
@@ -405,7 +411,7 @@ describe('the booking follows the meeting', () => {
     expect((await put(client, m.id, { status: 'planned' })).json()).toMatchObject({ roomBooking: null });
     ob.answers.set('POST /api/suite/bookings', (r) => booked('43', r));
     expect((await client.post(`/api/meetings/${m.id}/room-booking`, { resource: ROOM.id })).json()).toMatchObject({ state: 'ok' });
-    expect(ob.received.at(-1)!.headers['idempotency-key']).toBe(`meeting-minutes:meeting:${m.id}:booking:2`);
+    expect(ob.received.at(-1)!.headers['idempotency-key']).toBe(bookingKey(t, m.id, 2));
   });
 
   it('cancels the booking from the meeting and treats one cancelled or gone in Office Booking as cancelled', async () => {

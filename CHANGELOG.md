@@ -6,6 +6,13 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+### Fixed
+
+- A new action item sent as a task could be linked to the old, perhaps already completed task of a deleted action item,
+  because the database gives a deleted number again. The same could happen to a meeting's room booking. Every action
+  item and meeting now has an identifier of its own in what is sent. Those sent earlier keep theirs, so sending them
+  again still gives the same task.
+
 ## [0.10.2] - 2026-12-25
 
 ### Changed

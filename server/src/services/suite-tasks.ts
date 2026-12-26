@@ -123,6 +123,15 @@ export function taskRequest(action: ActionItem, assignee: string | null, lang: L
   };
 }
 
+/**
+ * How an action item or a meeting is told apart in an Idempotency-Key: `<id>-<random part>`. The number alone is not
+ * enough, as SQLite gives the number of a deleted newest row to the next one. One sent before the random parts has none.
+ */
+export function sendRef(db: Db, table: 'action_items' | 'meetings', id: number): string {
+  const row = db.prepare(`SELECT send_key AS sendKey FROM ${table} WHERE id = ?`).get(id) as { sendKey: string } | undefined;
+  return row?.sendKey ? `${id}-${row.sendKey}` : String(id);
+}
+
 export class SuiteTasks {
   private readonly db: Db;
   private readonly meetings: MeetingService;
@@ -213,7 +222,7 @@ export class SuiteTasks {
         accessToken,
         lang,
         body: taskRequest(action, this.assigneeEmail(action), lang, this.publicUrl, target),
-        headers: { 'Idempotency-Key': `${APP_ID}:action:${action.id}:${app}` },
+        headers: { 'Idempotency-Key': `${APP_ID}:action:${sendRef(this.db, 'action_items', action.id)}:${app}` },
       },
       log,
     );

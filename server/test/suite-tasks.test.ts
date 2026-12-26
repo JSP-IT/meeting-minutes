@@ -469,7 +469,7 @@ describe('sending an action item as a task', () => {
     expect(post.path).toBe('/api/suite/tasks');
     expect(post.headers.authorization).toBe(`Bearer ${issued.accessToken}`);
     expect(post.headers['content-type']).toBe('application/json');
-    expect(post.headers['idempotency-key']).toBe(`meeting-minutes:action:${action.id}:business-checklists`);
+    expect(post.headers['idempotency-key']).toMatch(new RegExp(`^meeting-minutes:action:${action.id}-[0-9a-f]{8}:business-checklists$`));
     const sent = post.body as { title: string; detail: string };
     expect(Array.from(sent.title)).toHaveLength(160);
     expect(sent.title.endsWith('…')).toBe(true);
@@ -548,12 +548,30 @@ describe('sending an action item as a task', () => {
       action: { sentTasks: { app: string }[] };
     };
     expect(both.action.sentTasks.map((s) => s.app).sort()).toEqual(['business-checklists', 'employee-onboarding']);
-    expect(onboarding.received.find((r) => r.method === 'POST')!.headers['idempotency-key']).toBe(`meeting-minutes:action:${action.id}:employee-onboarding`);
+    expect(onboarding.received.find((r) => r.method === 'POST')!.headers['idempotency-key']).toMatch(new RegExp(`^meeting-minutes:action:${action.id}-[0-9a-f]{8}:employee-onboarding$`));
     expect((await client.patch(`/api/actions/${action.id}`, { status: 'done' })).json()).toMatchObject({ status: 'done' });
 
     // Deleting the action item deletes its records.
     await client.delete(`/api/actions/${action.id}`);
     expect(t.db.prepare('SELECT COUNT(*) AS n FROM action_item_tasks').get()).toEqual({ n: 0 });
+  });
+
+  it('gives a new action item a key of its own, also when it gets the number of a deleted one', async () => {
+    const { t, client } = await ready();
+    checklists.answers.set('POST /api/suite/tasks', created());
+    const { action } = await meetingWithAction(client);
+    await client.post(`/api/actions/${action.id}/suite-task`, { app: 'business-checklists', target: 'new' });
+    await client.delete(`/api/actions/${action.id}`);
+    const { action: next } = await meetingWithAction(client);
+    expect(next.id).toBe(action.id);
+    await client.post(`/api/actions/${next.id}/suite-task`, { app: 'business-checklists', target: 'new' });
+    const [first, second] = checklists.received.filter((r) => r.method === 'POST').map((r) => r.headers['idempotency-key']);
+    expect(second).not.toBe(first);
+
+    // One sent before the random parts keeps its key.
+    t.db.prepare("UPDATE action_items SET send_key = '' WHERE id = ?").run(next.id);
+    await client.post(`/api/actions/${next.id}/suite-task`, { app: 'business-checklists', target: 'new' });
+    expect(checklists.received.at(-1)!.headers['idempotency-key']).toBe(`meeting-minutes:action:${next.id}:business-checklists`);
   });
 
   it('sends no assignee without a responsible person, and a participant’s email by name', async () => {

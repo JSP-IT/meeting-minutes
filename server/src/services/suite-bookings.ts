@@ -10,7 +10,7 @@ import { formatDate, type Lang } from '../export/labels.ts';
 import { formatInZone, instantInZone, serverTimeZone, addDays } from './dates.ts';
 import type { MeetingDetail, MeetingService } from './meetings.ts';
 import { isHttpUrl, type CallError, type CallState, type SuiteCalls } from './suite-calls.ts';
-import { shorten } from './suite-tasks.ts';
+import { sendRef, shorten } from './suite-tasks.ts';
 import { APP_ID } from './suite-summary.ts';
 
 /** Office Booking's step of booking times, in minutes. */
@@ -222,10 +222,11 @@ export class SuiteBookings {
     const slot = meetingSlot(m);
     if (!slot) return { state: 'no_time' };
     let attempt = current ? current.attempt + 1 : 1;
+    const ref = sendRef(this.db, 'meetings', m.id);
     const send = () =>
       this.calls.call(
         `${this.url}/api/suite/bookings`,
-        { method: 'POST', accessToken, lang, body: this.request(m, resource, slot, lang), headers: { 'Idempotency-Key': `${APP_ID}:meeting:${m.id}:booking:${attempt}` } },
+        { method: 'POST', accessToken, lang, body: this.request(m, resource, slot, lang), headers: { 'Idempotency-Key': `${APP_ID}:meeting:${ref}:booking:${attempt}` } },
         log,
       );
     let res = await send();
