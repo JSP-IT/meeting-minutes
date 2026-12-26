@@ -177,7 +177,8 @@ export async function registerSsoRoutes(app: FastifyInstance, ctx: AppContext): 
 
   /**
    * The person's agenda for the JSP-IT Business Suite: the feed's agenda items on every day from `from` to `to` (inclusive,
-   * at most 92 days) in the zone `tz` (default: the app's own).
+   * at most 92 days) in the zone `tz` (default: the app's own). With `scope=all`, for the dashboard's Today, everything
+   * that the app's own numbers count for the person.
    */
   app.get('/api/suite/agenda', suite, async (req, reply) => {
     const person = await suitePerson(req, reply);
@@ -189,7 +190,7 @@ export async function registerSsoRoutes(app: FastifyInstance, ctx: AppContext): 
       app: APP_ID,
       from: range.from,
       to: range.to,
-      items: suiteAgendaItems(ctx, person.user, person.lang, ctx.config.publicUrl ?? '', range),
+      items: suiteAgendaItems(ctx, person.user, person.lang, ctx.config.publicUrl ?? '', range, q.scope === 'all'),
     };
   });
 

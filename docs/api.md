@@ -88,19 +88,22 @@ Accept-Language: en
   "app": "meeting-minutes",
   "date": "2026-12-07",
   "items": [
-    { "id": "action:31:due", "kind": "agenda", "time": "2026-12-07T00:00:00+02:00", "allDay": true, "title": "Action item due: Send the offer", "detail": "Meeting: Sales meeting", "tone": "warning", "url": "https://meetings.example.com/meetings/11?tab=actions" },
-    { "id": "action:28:done", "kind": "activity", "time": "2026-12-07T09:12:40+02:00", "allDay": false, "title": "Action item done: Book the room", "detail": "Meeting: Weekly team meeting", "tone": "good", "url": "https://meetings.example.com/meetings/12?tab=actions" },
-    { "id": "meeting:12", "kind": "agenda", "time": "2026-12-07T10:00:00+02:00", "end": "2026-12-07T11:00:00+02:00", "allDay": false, "title": "Weekly team meeting", "detail": "Meeting room 2", "tone": "neutral", "url": "https://meetings.example.com/meetings/12" }
+    { "id": "action:31:due", "kind": "agenda", "time": "2026-12-07T00:00:00+02:00", "allDay": true, "title": "Action item due: Send the offer", "detail": "Meeting: Sales meeting", "tone": "warning", "url": "https://meetings.example.com/meetings/11?tab=actions", "mine": true },
+    { "id": "action:28:done", "kind": "activity", "time": "2026-12-07T09:12:40+02:00", "allDay": false, "title": "Action item done: Book the room", "detail": "Meeting: Weekly team meeting", "tone": "good", "url": "https://meetings.example.com/meetings/12?tab=actions", "mine": false },
+    { "id": "meeting:12", "kind": "agenda", "time": "2026-12-07T10:00:00+02:00", "end": "2026-12-07T11:00:00+02:00", "allDay": false, "title": "Weekly team meeting", "detail": "Meeting room 2", "tone": "neutral", "url": "https://meetings.example.com/meetings/12", "mine": true }
   ]
 }
 ```
 
-- `agenda`: meetings the person takes part in (a participant linked to the person's user or with their email
-  address), neither archived nor cancelled, `neutral`. Meeting times are read in the server's time zone and given
-  in `tz`; `end` comes from the end time. A meeting without a start time is `allDay` on its date. Also the person's
-  own action items that are not done and are due on the date (`allDay`, `warning`).
+- `agenda`: the planned meetings of the day, and those already held that the person takes part in (a participant linked
+  to the person's user or with their email address); not archived or cancelled ones, `neutral`. Meeting times are read in the server's time zone and given
+  in `tz`; `end` comes from the end time. A meeting without a start time is `allDay` on its date. Also
+  everyone's action items that are not done and are due on the date (`allDay`), the person's own first: `warning`, or
+  `danger` and a title that says so when the date has passed.
 - `activity` (`good`): action items marked done during the day, up to now, that are the person's own or come from
   a meeting the person takes part in (not of an archived meeting, like the action item list).
+- `mine` is `true` for a meeting the person takes part in and for an action item whose responsible person is their user,
+  otherwise `false`. A name that was only typed does not make it theirs.
 - At most 50 items, sorted by `time`. Titles are cut to 160 characters.
 
 ## JSP-IT Business Suite agenda
@@ -123,15 +126,24 @@ Accept-Language: en
   "from": "2026-12-07",
   "to": "2026-12-13",
   "items": [
-    { "id": "meeting:12", "kind": "agenda", "time": "2026-12-07T10:00:00+02:00", "end": "2026-12-07T11:00:00+02:00", "allDay": false, "title": "Weekly team meeting", "detail": "Meeting room 2", "tone": "neutral", "url": "https://meetings.example.com/meetings/12" },
-    { "id": "action:31:due", "kind": "agenda", "time": "2026-12-09T00:00:00+02:00", "allDay": true, "title": "Action item due: Send the offer", "detail": "Meeting: Sales meeting", "tone": "warning", "url": "https://meetings.example.com/meetings/11?tab=actions" }
+    { "id": "meeting:12", "kind": "agenda", "time": "2026-12-07T10:00:00+02:00", "end": "2026-12-07T11:00:00+02:00", "allDay": false, "title": "Weekly team meeting", "detail": "Meeting room 2", "tone": "neutral", "url": "https://meetings.example.com/meetings/12", "mine": true },
+    { "id": "action:31:due", "kind": "agenda", "time": "2026-12-09T00:00:00+02:00", "allDay": true, "title": "Action item due: Send the offer", "detail": "Meeting: Sales meeting", "tone": "warning", "url": "https://meetings.example.com/meetings/11?tab=actions", "mine": true }
   ]
 }
 ```
 
-The items are the feed's `agenda` items (see above) of every day in the range, with the same fields and ids, so the
-same meeting or action item has the same id in both. Meetings happen once; nothing repeats. At most 500 items,
-sorted by `time` and then `id`.
+The items are as the feed's `agenda` items (see above) of every day in the range, with the same fields and ids, so the
+same meeting or action item has the same id in both. Meetings happen once; nothing repeats.
+
+- `scope` (optional) chooses whose items. Without it there are the meetings the person takes part in and their own action
+  items, for a personal calendar. `scope=all`, which the dashboard's Today uses, gives the same as the feed: also the
+  planned meetings and the action items of others, which every user sees in the app. Any other value is ignored.
+- With `scope=all` the action items before today are as many as the summary's `overdue_actions`, those that are `mine` as
+  many as `my_overdue_actions`, and the planned meetings from today to 7 days ahead as many as `upcoming_meetings`, as long
+  as the range covers them.
+- An open action item stays on its due date with the tone `danger` until it is done. With `scope=all` its title says that
+  it is overdue; without it the title stays the same, as calendars keep it.
+- At most 500 items, sorted by `time` and then `id`: the first ones, or with `scope=all` the ones nearest to now.
 
 ## JSP-IT Business Suite notifications
 

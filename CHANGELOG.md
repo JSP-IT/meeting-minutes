@@ -15,6 +15,13 @@ All notable changes to this project are documented in this file. The format is b
   single sign-on, the setup page gives an administrator a password with a code from the server's log.
 - In the example data that JSP-IT Business Suite adds, the agenda topic from Contract Reminder can link to the example
   contract there. The suite gives the address.
+- Today on the JSP-IT Business Suite dashboard can tell your own meetings and action items from those of others.
+
+### Fixed
+
+- Today on the JSP-IT Business Suite dashboard gets the same overdue action items and the same coming meetings that this
+  app counts. It had only your own, although the numbers beside it were everyone's. Overdue action items are now marked as
+  overdue and not only as due. Calendar subscriptions have the same items as before.
 
 ## [0.10.3] - 2026-12-26
 

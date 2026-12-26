@@ -35,9 +35,12 @@ export const suiteFeedQuery = z.object({ date: isoDate.optional(), tz: timeZone.
 /** The longest range of the JSP-IT Business Suite agenda, in days including both ends. */
 export const MAX_AGENDA_DAYS = 92;
 
-/** Query of the JSP-IT Business Suite agenda: the days from `from` to `to` (both required, inclusive) in the zone `tz`. */
+/**
+ * Query of the JSP-IT Business Suite agenda: the days from `from` to `to` (both required, inclusive) in the zone `tz`, and
+ * `scope`, of which only `all` means anything.
+ */
 export const suiteAgendaQuery = z
-  .object({ from: isoDate, to: isoDate, tz: timeZone.optional() })
+  .object({ from: isoDate, to: isoDate, tz: timeZone.optional(), scope: z.unknown().optional() })
   .refine((q) => q.to >= q.from, { message: 'Must not be before from', path: ['to'] })
   .refine((q) => daysBetween(q.from, q.to) < MAX_AGENDA_DAYS, { message: `At most ${MAX_AGENDA_DAYS} days`, path: ['to'] });
 

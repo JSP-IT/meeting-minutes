@@ -452,9 +452,12 @@ describe('suite agenda', () => {
       title: 'First day',
       tone: 'neutral',
       url: `${PUBLIC_URL}/meetings/${first}`,
+      mine: true,
     });
 
-    // The same items, word for word, as the feed's agenda items of each day.
+    // With scope=all the same items, word for word, as the feed's agenda items of each day.
+    const all = (await agenda(t, token, '?from=2026-06-08&to=2026-06-12&tz=Europe/Helsinki&scope=all', 'en')).json() as Agenda;
+    expect(all.items.length).toBeGreaterThan(body.items.length);
     const fromFeed = async (from: string, days: number, tz: string, lang: string) => {
       const items: Item[] = [];
       for (let d = 0; d < days; d += 1) {
@@ -464,14 +467,15 @@ describe('suite agenda', () => {
       return items;
     };
     const sortById = (items: Item[]) => [...items].sort((a, b) => (a.id < b.id ? -1 : 1));
-    expect(sortById(body.items)).toEqual(sortById(await fromFeed('2026-06-08', 5, 'Europe/Helsinki', 'en')));
+    expect(sortById(all.items)).toEqual(sortById(await fromFeed('2026-06-08', 5, 'Europe/Helsinki', 'en')));
 
     // Another time zone and language: the late call moves out of the range, the meeting before it moves in.
     const tokyo = (await agenda(t, token, '?from=2026-06-08&to=2026-06-12&tz=Asia/Tokyo', 'fi')).json() as Agenda;
     expect(tokyo.items.map((i) => i.id)).toContain(`meeting:${before}`);
     expect(tokyo.items.map((i) => i.id)).not.toContain(`meeting:${late}`);
     expect(tokyo.items.find((i) => i.id === `action:${dueLast}:due`)!.title).toBe('Toimenpide erääntyy: Due on the last day');
-    expect(sortById(tokyo.items)).toEqual(sortById(await fromFeed('2026-06-08', 5, 'Asia/Tokyo', 'fi')));
+    const allTokyo = (await agenda(t, token, '?from=2026-06-08&to=2026-06-12&tz=Asia/Tokyo&scope=all', 'fi')).json() as Agenda;
+    expect(sortById(allTokyo.items)).toEqual(sortById(await fromFeed('2026-06-08', 5, 'Asia/Tokyo', 'fi')));
     const times = tokyo.items.map((i) => Date.parse(i.time));
     expect([...times].sort((a, b) => a - b)).toEqual(times);
 
@@ -485,7 +489,7 @@ describe('suite agenda', () => {
     const { t, token, callerId } = await adminApp();
     await suite(t, 'POST', '/api/suite/demo', token, 'en');
     const from = addDays(TODAY, -7);
-    const body = (await agenda(t, token, `?from=${from}&to=${addDays(TODAY, 30)}&tz=Europe/Helsinki`)).json() as Agenda;
+    const body = (await agenda(t, token, `?from=${from}&to=${addDays(TODAY, 30)}&tz=Europe/Helsinki&scope=all`)).json() as Agenda;
     expect(body.items.length).toBeGreaterThan(10);
     const feedItems: Item[] = [];
     for (let d = 0; d <= 37; d += 1) {

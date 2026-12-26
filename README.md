@@ -386,14 +386,15 @@ Then set `OIDC_ISSUER`, `OIDC_CLIENT_ID`, `OIDC_CLIENT_SECRET` and `PUBLIC_URL` 
   filtered meeting or action item list. It accepts only the provider's access tokens whose audience includes the
   app's client.
 - **Suite feed.** `GET /api/suite/feed?date=YYYY-MM-DD&tz=<IANA zone>` gives the suite dashboard's "Today" feed the
-  meetings of the day that the person takes part in (as a linked user or with their email address), the person's
-  own action items due on the day, and the action items marked done during the day (up to now) that are the
+  planned meetings of the day, the action items due on the day, each marked as the person's own or not (a meeting they take
+  part in, as a linked user or with their email address, or an action item they are responsible for), and the action items marked done during the day (up to now) that are the
   person's own or come from the person's meetings. Archived and cancelled meetings are left out. Meeting times are
   read in the server's time zone (`TZ`) and given in `tz`. Without `date` and `tz` the day is today in the server's
   time zone. It is authenticated like the summary.
-- **Suite agenda.** `GET /api/suite/agenda?from=YYYY-MM-DD&to=YYYY-MM-DD&tz=<IANA zone>` gives the feed's agenda
-  items (the person's meetings and own action items that are due) for every day from `from` to `to`, at most 92
-  days and 500 items, sorted by time, with the same ids as the feed. `from` and `to` are required; `tz` defaults to
+- **Suite agenda.** `GET /api/suite/agenda?from=YYYY-MM-DD&to=YYYY-MM-DD&tz=<IANA zone>` gives the
+  person's meetings and own action items that are due for every day from `from` to `to`, at most 92 days and 500 items,
+  sorted by time, with the same ids as the feed. With `scope=all`, for the dashboard's Today, it has also those of others,
+  by the same rules as the numbers of the summary. An overdue action item stays until it is done. `from` and `to` are required; `tz` defaults to
   the server's time zone. It is authenticated like the summary, for every role.
 - **Suite notifications.** `GET /api/suite/notifications?since=<RFC 3339 time>` gives the suite dashboard's bell the
   person's own notifications since `since` (default 30 days back), at most 100, newest first: the person's open
