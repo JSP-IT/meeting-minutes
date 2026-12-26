@@ -16,6 +16,9 @@ All notable changes to this project are documented in this file. The format is b
 - In the example data that JSP-IT Business Suite adds, the agenda topic from Contract Reminder can link to the example
   contract there. The suite gives the address.
 - Today on the JSP-IT Business Suite dashboard can tell your own meetings and action items from those of others.
+- Signing out of JSP-IT Business Suite, or of any of its apps, now signs you out here too. Before, this app stayed signed
+  in, also for the next person at a shared computer. Those who run single sign-on without the suite set the back-channel
+  logout address at their provider. It works for sign-ins made after the update.
 
 ### Changed
 

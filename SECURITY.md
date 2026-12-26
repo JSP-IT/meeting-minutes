@@ -53,7 +53,9 @@ service through a single request.
 - **Sessions:** 256-bit random tokens in an `HttpOnly`, `SameSite=Strict` cookie (`Secure` when
   `COOKIE_SECURE=true`, the default in production). The database stores only a SHA-256 hash of the token.
   Sessions expire after inactivity (`SESSION_IDLE_MINUTES`) and a maximum age (`SESSION_MAX_HOURS`), and are
-  revoked when a user is disabled, their role changes or their password is reset.
+  revoked when a user is disabled, their role changes or their password is reset. Single sign-on sessions also end when
+  the provider sends a logout token (`POST /auth/oidc/backchannel-logout`), checked like an ID token. The request takes no
+  cookie and needs no CSRF header, because the provider's signature is the authorization.
 - **Authorization:** roles (viewer, editor, administrator) are checked on the server for every request. There is
   always at least one active administrator.
 - **CSRF:** state-changing requests must carry `X-Requested-With: meeting-minutes`. Browsers cannot add this header
