@@ -167,7 +167,7 @@ describe('suite demo data', () => {
       ['activity', '2026-06-10T08:20:00+03:00', 'Action item done: Close last month’s accounts'],
       ['agenda', '2026-06-10T13:00:00+03:00', 'Weekly team meeting'],
     ]);
-    expect(demoFeed[3]).toMatchObject({ end: '2026-06-10T13:45:00+03:00', detail: 'Meeting room Aalto / Teams' });
+    expect(demoFeed[3]).toMatchObject({ end: '2026-06-10T13:45:00+03:00', detail: 'Meeting room Saimaa / Teams' });
 
     // Again: one fresh set, the same size.
     const again = (await suite(t, 'POST', '/api/suite/demo', token, 'en')).json() as Demo;
