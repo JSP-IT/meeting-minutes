@@ -1,4 +1,4 @@
-// Agenda topics from the upcoming items of other JSP-IT Business Suite apps (SUITE_AGENDA_URLS): the calls to their
+// Agenda topics from the upcoming items of other Business Suite apps (SUITE_AGENDA_URLS): the calls to their
 // agenda endpoints (fakes on local HTTP servers), how their answers are handled, and the topics made of them. No
 // network access.
 import { createServer, type IncomingMessage, type Server } from 'node:http';

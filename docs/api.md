@@ -4,7 +4,7 @@ All endpoints are under `/api` and use JSON. Except for `/api/health`, `/api/aut
 `/api/auth/login`, they require a signed-in session (cookie `mm_session`).
 
 Every `POST`, `PUT`, `PATCH` and `DELETE` request must send the header `X-Requested-With: meeting-minutes`;
-otherwise the server answers `403` with `{"error":"csrf"}`. The JSP-IT Business Suite endpoints under `/api/suite/`
+otherwise the server answers `403` with `{"error":"csrf"}`. The Business Suite endpoints under `/api/suite/`
 are the exception: they take only a bearer access token, never the session cookie.
 
 Errors have the form `{"error": "<code>", "message": "<text>"}`. Validation errors (`400`) also include
@@ -40,9 +40,9 @@ The first two are rate-limited to 120 requests a minute per client address, the 
 from the provider's address), and each `/api/suite/` endpoint to 600; too many requests get `429` with
 `error: "rate_limited"` and `Retry-After`.
 
-## JSP-IT Business Suite summary
+## Business Suite summary
 
-`GET /api/suite/summary` gives the [JSP-IT Business Suite](https://github.com/JSP-IT/jsp-business-suite) dashboard the
+`GET /api/suite/summary` gives the [Business Suite](https://github.com/JSP-IT/jsp-business-suite) dashboard the
 person's numbers (integration contract version 1). It needs single sign-on (`404` otherwise) and a bearer access
 token of the provider whose audience includes the app's client; it uses no session cookie or CSRF header. The
 role comes from the token. `Accept-Language` chooses Finnish or English labels.
@@ -71,7 +71,7 @@ not done; `my_overdue_actions` and `overdue_actions` are `neutral` when zero. Er
 `WWW-Authenticate: Bearer` for a missing or invalid token, `403` for a person without a role in the app or a
 disabled user, `503` when the provider cannot be reached.
 
-## JSP-IT Business Suite feed
+## Business Suite feed
 
 `GET /api/suite/feed` gives the suite dashboard's "Today" feed the person's meetings and action items for a day. It
 is authenticated like the summary above, with the same errors. `date` (`YYYY-MM-DD`) and `tz` (an IANA time zone
@@ -108,7 +108,7 @@ Accept-Language: en
   otherwise `false`. A name that was only typed does not make it theirs.
 - At most 50 items, sorted by `time`. Titles are cut to 160 characters.
 
-## JSP-IT Business Suite agenda
+## Business Suite agenda
 
 `GET /api/suite/agenda` gives the suite the person's agenda over a range of days, for its calendar views. It is
 authenticated like the summary, with the same errors, and every role may use it. `from` and `to` (`YYYY-MM-DD`,
@@ -147,7 +147,7 @@ same meeting or action item has the same id in both. Meetings happen once; nothi
   it is overdue; without it the title stays the same, as calendars keep it.
 - At most 500 items, sorted by `time` and then `id`: the first ones, or with `scope=all` the ones nearest to now.
 
-## JSP-IT Business Suite notifications
+## Business Suite notifications
 
 `GET /api/suite/notifications` gives the suite dashboard's bell and notification panel what the person must do or
 know in this app. It is authenticated like the summary, with the same errors, and every role may use it. `since`
@@ -204,7 +204,7 @@ messages. It asks these routes with the session cookie; the server asks the dash
 
 Both routes are rate-limited (600 requests a minute per client address and route).
 
-## JSP-IT Business Suite demo data
+## Business Suite demo data
 
 The suite's administrators can fill the app with an example company's data and remove it again without touching
 real data. Authenticated like the summary; `GET` is open to every role, the others need the `admin` role
@@ -246,7 +246,7 @@ own, so the suite's summary, feed and agenda have something to show for them.
   someone has changed it in the meantime.
 - Demo data never triggers a notification: the app sends no email, reminders or webhooks at all.
 
-## JSP-IT Business Suite export and import
+## Business Suite export and import
 
 The suite moves an organization's data from one installation to another (for example from a hosted suite to its own
 server) with these endpoints: its dashboard gathers every app's export into one package and later feeds it to the
@@ -268,7 +268,7 @@ otherwise).
   "app": "meeting-minutes",
   "format": "meeting-minutes-suite-export",
   "formatVersion": 1,
-  "appVersion": "0.10.3",
+  "appVersion": "0.11.0",
   "exportedAt": "2026-12-08T10:15:00.000Z",
   "users": [
     { "ref": "u1", "email": "maija@example.com", "name": "Maija Virtanen", "active": true, "prefs": { "locale": "fi" } }
@@ -409,7 +409,7 @@ the action item was sent as a task (see below), `[]` if nowhere.
 
 ## Action items as tasks in other apps
 
-With `SUITE_TASK_URLS` and single sign-on set, editors can send an action item as a task to the JSP-IT Business
+With `SUITE_TASK_URLS` and single sign-on set, editors can send an action item as a task to the Business
 Suite apps that take tasks, such as Business Checklists and Employee Onboarding. Without either setting these
 routes answer `404` and `suiteTasks` in `/api/auth/status` is `false`.
 
@@ -554,11 +554,11 @@ rights there. Each call has a time limit of 5 seconds.
 ## Agenda topics from other apps
 
 With `SUITE_AGENDA_URLS` and single sign-on set, editors can add topics to a meeting's agenda from the upcoming items
-of other JSP-IT Business Suite apps, such as contract deadlines, document reviews or equipment returns. Without either
+of other Business Suite apps, such as contract deadlines, document reviews or equipment returns. Without either
 setting these routes answer `404` and `suiteAgenda` in `/api/auth/status` is `false`.
 
 The server calls the other apps' agenda endpoint (`GET /api/suite/agenda?from&to&tz`, the same endpoint this app
-offers, see [JSP-IT Business Suite agenda](#jsp-it-business-suite-agenda)) with the person's own access token, like
+offers, see [Business Suite agenda](#business-suite-agenda)) with the person's own access token, like
 the task calls above, so each app shows only what the person may see there. The apps are asked in parallel with a
 time limit of 5 seconds each; one app failing never hides the others. This app's own agenda is left out when it is
 in the list.

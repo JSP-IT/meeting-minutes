@@ -105,7 +105,7 @@ export async function registerAuthRoutes(app: FastifyInstance, ctx: AppContext):
       localLogin,
       sso: oidc ? { providerName: oidc.providerName } : null,
       suiteUrl,
-      // "Send as a task" to other JSP-IT Business Suite apps is available (SUITE_TASK_URLS with single sign-on).
+      // "Send as a task" to other Business Suite apps is available (SUITE_TASK_URLS with single sign-on).
       suiteTasks: ctx.suiteTasks !== null,
       // "Book a room" from Office Booking is available (SUITE_BOOKING_URL with single sign-on).
       suiteBooking: ctx.suiteBookings !== null,

@@ -37,7 +37,7 @@ export interface AppContext {
   pendingLogins: PendingLogins;
   /** The code from the server's log for the setup page of isolated mode (see setupState). New at every start. */
   setupCode: string;
-  /** Calls to other JSP-IT Business Suite apps with the person's tokens; null when no such feature is configured. */
+  /** Calls to other Business Suite apps with the person's tokens; null when no such feature is configured. */
   suiteCalls: SuiteCalls | null;
   /** Action items as tasks in other apps (SUITE_TASK_URLS); null when not configured or without single sign-on. */
   suiteTasks: SuiteTasks | null;

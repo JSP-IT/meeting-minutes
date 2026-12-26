@@ -34,7 +34,7 @@ export interface AppDeps {
   /** Injected clock, so tests can control "today". */
   now?: () => Date;
   logger?: boolean | object;
-  /** fetch for calls to other JSP-IT Business Suite apps; tests pass a fake. */
+  /** fetch for calls to other Business Suite apps; tests pass a fake. */
   fetch?: typeof fetch;
 }
 
@@ -54,7 +54,7 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
   const now = deps.now ?? (() => new Date());
   const oidc = config.oidc ? new OidcClient(config.oidc, outboundFetch(config.isolated)) : null;
   const meetings = new MeetingService(db, now, () => localDate(now()));
-  // Calling other JSP-IT Business Suite apps and the dashboard needs single sign-on (the person's own token) and a
+  // Calling other Business Suite apps and the dashboard needs single sign-on (the person's own token) and a
   // setting: SUITE_TASK_URLS, SUITE_BOOKING_URL, SUITE_AGENDA_URLS or SUITE_URL (the suite bar). Only then are the
   // tokens kept.
   const suiteCalls =
@@ -111,7 +111,7 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
   app.addHook('onRequest', async (req: FastifyRequest) => {
     if (!req.url.startsWith('/api/')) return;
     const method = req.method.toUpperCase();
-    // The JSP-IT Business Suite endpoints take only a bearer token, which a browser never sends by itself, and no cookie.
+    // The Business Suite endpoints take only a bearer token, which a browser never sends by itself, and no cookie.
     const suite = req.url.startsWith('/api/suite/');
     if (!suite && !['GET', 'HEAD', 'OPTIONS'].includes(method) && req.headers[CSRF_HEADER] !== CSRF_VALUE) {
       throw new HttpError(403, 'Missing or invalid request header', 'csrf');

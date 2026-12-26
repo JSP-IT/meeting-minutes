@@ -1,4 +1,4 @@
-// Action items as tasks in other JSP-IT Business Suite apps: the person's tokens kept with the session and refreshed,
+// Action items as tasks in other Business Suite apps: the person's tokens kept with the session and refreshed,
 // the calls to the other apps (fakes on local HTTP servers) and how their answers are handled. No network access.
 import { createServer, type IncomingMessage, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';

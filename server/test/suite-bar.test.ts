@@ -1,4 +1,4 @@
-// The suite bar: this app's server asks the JSP-IT Business Suite dashboard (a fake on a local HTTP server) for the
+// The suite bar: this app's server asks the Business Suite dashboard (a fake on a local HTTP server) for the
 // person's unread notifications and the administrators' messages with the person's own token, and forwards
 // dismissals. No network access.
 import { createServer, type IncomingMessage, type Server } from 'node:http';

@@ -44,7 +44,7 @@ export interface AgendaItem {
   presenter: string;
   durationMinutes: number | null;
   notes: string;
-  /** The item of another JSP-IT Business Suite app this topic was added from, or null for a topic added by hand. */
+  /** The item of another Business Suite app this topic was added from, or null for a topic added by hand. */
   source: AgendaSource | null;
 }
 /** Where an agenda topic came from: an item in another app's agenda. `url` is '' when the app gave no usable link. */
@@ -84,10 +84,10 @@ export interface ActionItem {
   completedAt: string | null;
   createdAt: string;
   updatedAt: string;
-  /** Where the action item was sent as a task (JSP-IT Business Suite), one entry per app. */
+  /** Where the action item was sent as a task (Business Suite), one entry per app. */
   sentTasks: SentTask[];
 }
-/** An action item sent as a task to another JSP-IT Business Suite app. `url` is '' when the app gave no http(s) link. */
+/** An action item sent as a task to another Business Suite app. `url` is '' when the app gave no http(s) link. */
 export interface SentTask {
   app: string;
   appName: string;
@@ -101,7 +101,7 @@ export interface SentTask {
   doneAt: string | null;
 }
 /**
- * The meeting room booked from Office Booking (JSP-IT Business Suite). `sync` is `update` or `cancel` when a change of
+ * The meeting room booked from Office Booking (Business Suite). `sync` is `update` or `cancel` when a change of
  * the meeting has not reached Office Booking yet, with the reason in `syncError` (`sign_in`, `forbidden`, `not_owner`,
  * `not_bookable`, `unavailable`, ...) and Office Booking's own words in `syncMessage`.
  */
@@ -192,7 +192,7 @@ const toAction = (r: ActionRow, today: string): ActionItem => ({
 const ACTION_SELECT = `SELECT a.*, m.title AS meeting_title, m.meeting_date
   FROM action_items a JOIN meetings m ON m.id = a.meeting_id`;
 
-/** A meeting of the JSP-IT Business Suite feed and agenda. */
+/** A meeting of the Business Suite feed and agenda. */
 export interface SuiteMeetingRow {
   id: number;
   title: string;
@@ -204,7 +204,7 @@ export interface SuiteMeetingRow {
   mine: number;
 }
 
-/** An action item of the JSP-IT Business Suite feed and agenda. */
+/** An action item of the Business Suite feed and agenda. */
 export interface SuiteActionRow {
   id: number;
   title: string;
@@ -897,7 +897,7 @@ export class MeetingService {
   }
 
   /**
-   * Counts for the JSP-IT Business Suite summary. They match the meeting and action item lists the summary links to:
+   * Counts for the Business Suite summary. They match the meeting and action item lists the summary links to:
    * planned meetings in the next `days` days, and open action items (not done) that are the user's, the user's and
    * overdue, and overdue.
    */
@@ -918,7 +918,7 @@ export class MeetingService {
   }
 
   /**
-   * Agenda data of the JSP-IT Business Suite feed and agenda, at most `limit` of each:
+   * Agenda data of the Business Suite feed and agenda, at most `limit` of each:
    *
    * - meetings dated `fromDate` to `toDate` that the user takes part in (a participant linked to the user or with the
    *   user's email address), neither archived nor cancelled;
@@ -968,7 +968,7 @@ export class MeetingService {
   }
 
   /**
-   * The data of the person's notifications in the JSP-IT Business Suite, at most `limit` of each:
+   * The data of the person's notifications in the Business Suite, at most `limit` of each:
    *
    * - `due`: the user's action items that are not done and are due from `dueFrom` to `dueTo` (dates), latest first;
    * - `sentDone`: tasks the user sent to another app that are done there, from `doneFrom` to `doneTo` (UTC

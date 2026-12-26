@@ -1,4 +1,4 @@
-// "Add from other apps": agenda topics from the upcoming items of the other JSP-IT Business Suite apps (contract
+// "Add from other apps": agenda topics from the upcoming items of the other Business Suite apps (contract
 // deadlines, document renewals, loans, follow-ups, bookings...), through this app's own server. Text from the other apps
 // is rendered as plain text (React escapes it), and only http(s) links are followed.
 import { useEffect, useId, useRef, useState, type KeyboardEvent } from 'react';

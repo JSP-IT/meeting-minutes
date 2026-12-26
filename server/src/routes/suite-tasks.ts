@@ -1,4 +1,4 @@
-// "Send as a task": action items as tasks in other JSP-IT Business Suite apps (SUITE_TASK_URLS). The web client
+// "Send as a task": action items as tasks in other Business Suite apps (SUITE_TASK_URLS). The web client
 // talks only to these routes (session cookie and CSRF header like every other route); the server calls the other
 // apps with the person's own access token, which never reaches the browser.
 import type { FastifyInstance, FastifyRequest } from 'fastify';

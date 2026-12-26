@@ -1,4 +1,4 @@
-// Action items as tasks in other JSP-IT Business Suite apps (SUITE_TASK_URLS), such as Business Checklists and
+// Action items as tasks in other Business Suite apps (SUITE_TASK_URLS), such as Business Checklists and
 // Employee Onboarding: their targets (GET /api/suite/tasks/targets) and sending a task (POST /api/suite/tasks).
 // Answers from the other apps are untrusted: their shape is checked, text is only ever shown escaped, and only
 // http(s) URLs are linked.
@@ -163,7 +163,7 @@ export class SuiteTasks {
         if (res.state !== 'ok') return { ...fallback, state: res.state };
         const parsed = parseTargets(res.body, lang);
         if (!parsed) {
-          log?.warn({ url: base }, 'JSP-IT Business Suite app sent targets of the wrong shape');
+          log?.warn({ url: base }, 'Business Suite app sent targets of the wrong shape');
           return { ...fallback, state: 'unavailable' };
         }
         // The first URL that answers as an app is that app; another URL that claims to be it is left out.
@@ -232,7 +232,7 @@ export class SuiteTasks {
     if (res.state !== 'ok') return { state: res.state };
     const task = parseTask(res.body, app);
     if (!task) {
-      log?.warn({ url: base }, 'JSP-IT Business Suite app sent a task answer of the wrong shape');
+      log?.warn({ url: base }, 'Business Suite app sent a task answer of the wrong shape');
       return { state: 'unavailable' };
     }
     // The same task again (a repeated key) keeps the time and person of the first sending; a new task there (the old
@@ -314,7 +314,7 @@ export class SuiteTasks {
           if (res.state !== 'ok') continue;
           const tasks = parseTaskStatuses(res.body, app);
           if (!tasks) {
-            log?.warn({ url: base }, 'JSP-IT Business Suite app sent a task status answer of the wrong shape');
+            log?.warn({ url: base }, 'Business Suite app sent a task status answer of the wrong shape');
             continue;
           }
           for (const r of batch) {

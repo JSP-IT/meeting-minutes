@@ -1,4 +1,4 @@
-// "Send as a task": action items as tasks in other JSP-IT Business Suite apps, through this app's own server. Text
+// "Send as a task": action items as tasks in other Business Suite apps, through this app's own server. Text
 // from the other apps is rendered as plain text (React escapes it), and only http(s) links are followed.
 import { useEffect, useId, useRef, useState, type KeyboardEvent } from 'react';
 import { useLocation } from 'react-router';

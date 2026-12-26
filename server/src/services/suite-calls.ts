@@ -1,4 +1,4 @@
-// Calls from this app's server to other JSP-IT Business Suite apps, with the signed-in person's own access token.
+// Calls from this app's server to other Business Suite apps, with the signed-in person's own access token.
 // The other app accepts the token because the provider puts every client the person has a role in into its audience,
 // and it applies the person's own role there. No service accounts and no secrets shared between apps.
 import * as client from 'openid-client';
@@ -175,7 +175,7 @@ export class SuiteCalls {
         signal: AbortSignal.timeout(opts.timeoutMs ?? CALL_TIMEOUT_MS),
       });
     } catch (err) {
-      log?.warn({ url, reason: err instanceof Error ? err.name : 'error' }, 'JSP-IT Business Suite app not reachable');
+      log?.warn({ url, reason: err instanceof Error ? err.name : 'error' }, 'Business Suite app not reachable');
       return { state: 'unavailable', status: 0 };
     }
     const status = res.status;
@@ -183,7 +183,7 @@ export class SuiteCalls {
     if (status === 403) return drain(res, { state: 'forbidden', status });
     if (status === 404 || status === 405) return { state: 'unsupported', status, ...(await errorOf(res)) };
     if (status < 200 || status > 299) {
-      log?.warn({ url, status }, 'JSP-IT Business Suite app answered with an error');
+      log?.warn({ url, status }, 'Business Suite app answered with an error');
       if (status >= 400 && status < 500) return { state: 'unavailable', status, ...(await errorOf(res)) };
       return drain(res, { state: 'unavailable', status });
     }
@@ -196,7 +196,7 @@ export class SuiteCalls {
       if (text.length > MAX_ANSWER_BYTES) return { state: 'unavailable', status };
       return { state: 'ok', status, body: JSON.parse(text) as unknown };
     } catch {
-      log?.warn({ url, status }, 'JSP-IT Business Suite app sent an answer that is not JSON');
+      log?.warn({ url, status }, 'Business Suite app sent an answer that is not JSON');
       return { state: 'unavailable', status };
     }
   }

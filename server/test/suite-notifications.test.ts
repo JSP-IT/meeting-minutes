@@ -1,4 +1,4 @@
-// The JSP-IT Business Suite notifications endpoint: the person's own action items that are due soon or late, and tasks
+// The Business Suite notifications endpoint: the person's own action items that are due soon or late, and tasks
 // they sent that were done in another app. Signed bearer tokens from a fake provider; no network access.
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { ADMIN, makeApp, setupAdmin, userClient, type Client, type TestApp } from './helpers.ts';

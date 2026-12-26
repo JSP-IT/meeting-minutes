@@ -1,4 +1,4 @@
-// Agenda topics from the upcoming items of the other JSP-IT Business Suite apps (SUITE_AGENDA_URLS): this server asks
+// Agenda topics from the upcoming items of the other Business Suite apps (SUITE_AGENDA_URLS): this server asks
 // their agenda endpoints (GET /api/suite/agenda, integration contract version 1) with the signed-in person's own access
 // token, so each app shows only what the person may see there, and an editor picks items to become topics of a
 // meeting. A topic keeps the app and the item's id, so the same item is never on a meeting's agenda twice, and a link
@@ -209,7 +209,7 @@ export class SuiteAgendaTopics {
     if (res.state !== 'ok') return { source: { ...fallback, state: res.state } };
     const parsed = readAgenda(res.body, range, tz, (app, url) => itemLink(url, appOrigins(base, app, this.publicUrl)));
     if (!parsed) {
-      log?.warn({ url: base }, 'JSP-IT Business Suite app sent an agenda of the wrong shape');
+      log?.warn({ url: base }, 'Business Suite app sent an agenda of the wrong shape');
       return { source: { ...fallback, state: 'unavailable' } };
     }
     // This app's own meetings and action items are its own: they are not topics from another app.
