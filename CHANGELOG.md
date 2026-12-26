@@ -17,6 +17,10 @@ All notable changes to this project are documented in this file. The format is b
   contract there. The suite gives the address.
 - Today on the JSP-IT Business Suite dashboard can tell your own meetings and action items from those of others.
 
+### Changed
+
+- The link back to JSP-IT Business Suite is always in the header. On a phone it was only in the menu.
+
 ### Fixed
 
 - Today on the JSP-IT Business Suite dashboard gets the same overdue action items and the same coming meetings that this

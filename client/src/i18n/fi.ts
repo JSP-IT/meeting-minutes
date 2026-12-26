@@ -17,7 +17,7 @@ export const fi: Messages = {
   'nav.openMenu': 'Avaa valikko',
   'nav.closeMenu': 'Sulje valikko',
   'nav.suite': 'JSP-IT Business Suite',
-  'nav.suiteLabel': 'Takaisin JSP-IT Business Suiteen',
+  'nav.suiteShort': 'Suite',
 
   'common.save': 'Tallenna',
   'common.saving': 'Tallennetaan…',
