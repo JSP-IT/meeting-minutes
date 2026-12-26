@@ -4,6 +4,7 @@ export const fi: Messages = {
   'app.name': 'Kokousmuistio',
   'app.tagline': 'Pöytäkirjat, päätökset ja seuranta yhdessä paikassa',
   'app.skip': 'Siirry pääsisältöön',
+  'app.isolated': 'Eristetty',
 
   'nav.main': 'Päävalikko',
   'nav.dashboard': 'Yleiskatsaus',
@@ -69,6 +70,10 @@ export const fi: Messages = {
   'auth.orPassword': 'Tai kirjaudu sähköpostiosoitteella ja salasanalla:',
   'setup.title': 'Kokousmuistion käyttöönotto',
   'setup.text': 'Luo ensimmäinen pääkäyttäjätunnus. Muut käyttäjät voit lisätä myöhemmin.',
+  'setup.textAgain': 'Yksikään pääkäyttäjä ei pääse kirjautumaan, koska kaikki ovat käyttäneet kertakirjautumista ja se on nyt pois päältä. Aseta salasana tässä. Jos sinulla on tunnus, käytä sen sähköpostiosoitetta.',
+  'setup.code': 'Koodi',
+  'setup.codeHint': 'Palvelimen lokissa. Se vaihtuu joka käynnistyksessä.',
+  'setup.wrongCode': 'Koodi ei ole oikein. Se on palvelimen lokissa ja vaihtuu joka käynnistyksessä.',
   'setup.name': 'Nimesi',
   'setup.organization': 'Organisaation nimi',
   'setup.organizationHint': 'Näkyy viedyissä pöytäkirjoissa.',
@@ -325,6 +330,7 @@ export const fi: Messages = {
   'users.you': 'sinä',
 
   'settings.title': 'Asetukset',
+  'settings.isolated': 'Eristetty tila: sovellus ei ota yhteyksiä ulospäin. Kertakirjautuminen ja JSP-IT Business Suiten ominaisuudet ovat pois päältä, myös tehtävät muihin sovelluksiin, huonevaraukset ja asiakohdat muista sovelluksista.',
   'settings.profile': 'Oma profiili',
   'settings.appearance': 'Ulkoasu',
   'settings.password': 'Vaihda salasana',

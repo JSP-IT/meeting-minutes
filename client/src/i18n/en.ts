@@ -2,6 +2,7 @@ export const en = {
   'app.name': 'Meeting Minutes',
   'app.tagline': 'Minutes, decisions and follow-up in one place',
   'app.skip': 'Skip to main content',
+  'app.isolated': 'Isolated',
 
   'nav.main': 'Main navigation',
   'nav.dashboard': 'Dashboard',
@@ -67,6 +68,10 @@ export const en = {
   'auth.orPassword': 'Or sign in with your email address and password:',
   'setup.title': 'Set up Meeting Minutes',
   'setup.text': 'Create the first administrator account. You can add other users afterwards.',
+  'setup.textAgain': 'No administrator can sign in, because everyone has used single sign-on and it is now off. Set a password here. If you have an account, use its email address.',
+  'setup.code': 'Code',
+  'setup.codeHint': "In the server's log. It changes at every start.",
+  'setup.wrongCode': "The code is not correct. It is in the server's log and changes at every start.",
   'setup.name': 'Your name',
   'setup.organization': 'Organization name',
   'setup.organizationHint': 'Shown on exported minutes.',
@@ -323,6 +328,7 @@ export const en = {
   'users.you': 'you',
 
   'settings.title': 'Settings',
+  'settings.isolated': 'Isolated mode: this app makes no outbound connections. Single sign-on and the features of JSP-IT Business Suite are off, also tasks in other apps, room bookings and agenda topics from other apps.',
   'settings.profile': 'Your profile',
   'settings.appearance': 'Appearance',
   'settings.password': 'Change password',
