@@ -5,18 +5,18 @@ import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import type { AppContext } from '../http.ts';
 import { HttpError, parse, parseCookies, sessionCookie } from '../http.ts';
 import { linkIdentity, ROLES_BY_PRIVILEGE } from '../auth/link.ts';
-import { OidcUnavailableError, roleFromToken, safeNext, type Identity } from '../auth/oidc.ts';
-import { createSession, SESSION_COOKIE, type SessionUser } from '../auth/sessions.ts';
+import { OidcUnavailableError, roleFromToken, safeNext, type EndedSession, type Identity } from '../auth/oidc.ts';
+import { createSession, deleteProviderSessions, SESSION_COOKIE, type SessionUser } from '../auth/sessions.ts';
 import { pickLang, SSO_ERROR_CSS, ssoErrorPage, type SsoError } from '../auth/sso-messages.ts';
 import type { Lang } from '../export/labels.ts';
 import { serverTimeZone } from '../services/dates.ts';
-import { addDemo, demoState, removeDemo } from '../services/suite-demo.ts';
+import { addDemo, demoState, removeDemo, setDemoLinks } from '../services/suite-demo.ts';
 import { exportDocument, IMPORT_BODY_LIMIT, ImportRefused, importDocument, importStatus } from '../services/suite-export.ts';
 import { suiteAgendaItems, suiteFeedItems } from '../services/suite-feed.ts';
 import { APP_ID, APP_NAME, suiteSummaryItems } from '../services/suite-summary.ts';
 import { NOTIFICATION_DAYS, notificationKinds, suiteNotifications } from '../services/suite-notifications.ts';
-import { SIGN_IN_LIMIT, SUITE_LIMIT } from '../route-limits.ts';
-import { suiteAgendaQuery, suiteDemoQuery, suiteFeedQuery, suiteNotificationsQuery } from '../validation.ts';
+import { LOGOUT_LIMIT, SIGN_IN_LIMIT, SUITE_LIMIT } from '../route-limits.ts';
+import { suiteAgendaQuery, suiteDemoLinksBody, suiteDemoQuery, suiteFeedQuery, suiteNotificationsQuery } from '../validation.ts';
 
 /**
  * Holds the state of a pending sign-in in the browser. The provider's callback is a cross-site navigation, so this
@@ -112,11 +112,41 @@ export async function registerSsoRoutes(app: FastifyInstance, ctx: AppContext): 
     // The person's own tokens are kept (encrypted, server-side) only when the app calls other JSP-IT Business Suite apps
     // or the dashboard (the suite bar).
     const keep = ctx.suiteCalls !== null && result.tokens.accessToken !== '';
-    const token = createSession(ctx.db, link.userId, policy, ctx.now(), result.idToken, keep ? result.tokens : null);
+    const token = createSession(ctx.db, link.userId, policy, ctx.now(), result.idToken, keep ? result.tokens : null, result.sid);
     // Setting the SameSite=Strict session cookie works here; the browser sends it from the next same-site request on,
     // which is the web client's first API call after this redirect.
     cookies.push(sessionCookie(token, ctx.config, maxAge));
     return reply.header('Set-Cookie', cookies).header('Cache-Control', 'no-store').redirect(pending.next, 303);
+  });
+
+  /**
+   * OpenID Connect Back-Channel Logout: the provider tells that a person has signed out somewhere else, such as on the
+   * dashboard of JSP-IT Business Suite. The signed token is the authorization, so this reads no cookie and needs no
+   * CSRF header.
+   */
+  await app.register(async (scope) => {
+    // The body is a form. The parser is for this route only, so that no other route begins to accept forms.
+    scope.removeAllContentTypeParsers();
+    scope.addContentTypeParser('*', { parseAs: 'string' }, (_req, body, done) => done(null, body));
+    scope.addHook('onRequest', async (_req, reply) => void reply.header('Cache-Control', 'no-store'));
+    scope.post('/auth/oidc/backchannel-logout', { bodyLimit: 64 * 1024, config: { rateLimit: LOGOUT_LIMIT } }, async (req, reply) => {
+      const oidc = requireOidc();
+      const token = new URLSearchParams(typeof req.body === 'string' ? req.body : '').get('logout_token') ?? '';
+      let ended: EndedSession;
+      try {
+        ended = await oidc.verifyLogoutToken(token);
+      } catch (err) {
+        if (err instanceof OidcUnavailableError) {
+          req.log.warn({ err }, 'single sign-on provider not reachable');
+          return reply.status(503).send({ error: 'unavailable' });
+        }
+        // Only the code: the error itself has the content of the token.
+        req.log.info({ reason: (err as { code?: string }).code ?? 'not_a_logout_token' }, 'sign-out from the provider refused');
+        return reply.status(400).send({ error: 'invalid_request' });
+      }
+      req.log.info({ sessions: deleteProviderSessions(ctx.db, ended) }, 'signed out at the provider');
+      return reply.status(200).send();
+    });
   });
 
   /**
@@ -177,7 +207,8 @@ export async function registerSsoRoutes(app: FastifyInstance, ctx: AppContext): 
 
   /**
    * The person's agenda for the JSP-IT Business Suite: the feed's agenda items on every day from `from` to `to` (inclusive,
-   * at most 92 days) in the zone `tz` (default: the app's own).
+   * at most 92 days) in the zone `tz` (default: the app's own). With `scope=all`, for the dashboard's Today, everything
+   * that the app's own numbers count for the person.
    */
   app.get('/api/suite/agenda', suite, async (req, reply) => {
     const person = await suitePerson(req, reply);
@@ -189,7 +220,7 @@ export async function registerSsoRoutes(app: FastifyInstance, ctx: AppContext): 
       app: APP_ID,
       from: range.from,
       to: range.to,
-      items: suiteAgendaItems(ctx, person.user, person.lang, ctx.config.publicUrl ?? '', range),
+      items: suiteAgendaItems(ctx, person.user, person.lang, ctx.config.publicUrl ?? '', range, q.scope === 'all'),
     };
   });
 
@@ -234,6 +265,17 @@ export async function registerSsoRoutes(app: FastifyInstance, ctx: AppContext): 
     if (!person) return reply;
     const q = parse(suiteDemoQuery, req.query);
     addDemo(ctx.db, person.user, person.lang, q.tz ?? serverTimeZone(), ctx.now());
+    return demoAnswer();
+  });
+
+  /**
+   * Links from the demo data to the demo records of the other apps (administrators): `{ links: { <key>: <address> } }`.
+   * Keys that this app does not know are ignored.
+   */
+  app.put('/api/suite/demo/links', suite, async (req, reply) => {
+    const person = await suiteAdmin(req, reply);
+    if (!person) return reply;
+    setDemoLinks(ctx.db, parse(suiteDemoLinksBody, req.body).links);
     return demoAnswer();
   });
 

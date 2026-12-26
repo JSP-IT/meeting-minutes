@@ -585,7 +585,7 @@ describe('suite feed', () => {
       return (res.json() as { id: number }).id;
     };
     const mineDue = await action(others, { title: 'Send the offer', assigneeUserId: editor.userId, dueDate: TODAY });
-    await action(others, { title: 'Not mine', assigneeUserId: viewer.userId, dueDate: TODAY });
+    const viewersDue = await action(others, { title: 'Not mine', assigneeUserId: viewer.userId, dueDate: TODAY });
     await action(others, { title: 'Due tomorrow', assigneeUserId: editor.userId, dueDate: '2026-06-11' });
     t.clock.now = new Date('2026-06-09T16:00:00');
     const doneYesterday = await action(others, { title: 'Yesterday’s task', status: 'done', assigneeUserId: editor.userId });
@@ -604,7 +604,7 @@ describe('suite feed', () => {
     const body = res.json() as Feed;
     expect(body).toMatchObject({ contract: 1, app: 'meeting-minutes', date: TODAY });
     expect(body.items).toEqual([
-      { id: `meeting:${allDay}`, kind: 'agenda', time: '2026-06-10T00:00:00+03:00', allDay: true, title: 'Strategy day', tone: 'neutral', url: `${PUBLIC_URL}/meetings/${allDay}` },
+      { id: `meeting:${allDay}`, kind: 'agenda', time: '2026-06-10T00:00:00+03:00', allDay: true, title: 'Strategy day', tone: 'neutral', url: `${PUBLIC_URL}/meetings/${allDay}`, mine: true },
       {
         id: `action:${mineDue}:due`,
         kind: 'agenda',
@@ -614,8 +614,11 @@ describe('suite feed', () => {
         detail: 'Meeting: Other team',
         tone: 'warning',
         url: `${PUBLIC_URL}/meetings/${others}?tab=actions`,
+        mine: true,
       },
-      { id: `meeting:${board}`, kind: 'agenda', time: '2026-06-10T08:00:00+03:00', allDay: false, title: 'Board meeting', tone: 'neutral', url: `${PUBLIC_URL}/meetings/${board}` },
+      // Everyone's, as in the app's own lists: the person's own first.
+      expect.objectContaining({ id: `action:${viewersDue}:due`, detail: 'Meeting: Other team. Responsible: viewer user', tone: 'warning', mine: false }),
+      { id: `meeting:${board}`, kind: 'agenda', time: '2026-06-10T08:00:00+03:00', allDay: false, title: 'Board meeting', tone: 'neutral', url: `${PUBLIC_URL}/meetings/${board}`, mine: true },
       {
         id: `action:${followed}:done`,
         kind: 'activity',
@@ -625,6 +628,7 @@ describe('suite feed', () => {
         detail: 'Meeting: Weekly team meeting',
         tone: 'good',
         url: `${PUBLIC_URL}/meetings/${weekly}?tab=actions`,
+        mine: false,
       },
       expect.objectContaining({ id: `action:${ownDone}:done`, time: '2026-06-10T08:45:00+03:00', title: 'Action item done: Call the bank' }),
       {
@@ -637,23 +641,28 @@ describe('suite feed', () => {
         detail: 'Meeting room 2',
         tone: 'neutral',
         url: `${PUBLIC_URL}/meetings/${weekly}`,
+        mine: true,
       },
+      expect.objectContaining({ id: `meeting:${others}`, time: '2026-06-10T12:00:00+03:00', mine: false }),
       expect.objectContaining({ id: `meeting:${late}`, time: '2026-06-10T23:30:00+03:00', end: '2026-06-10T23:45:00+03:00' }),
     ]);
-    // Every user can open every meeting in the app, but the feed keeps to what concerns the person.
-    expect((await editor.get(`/api/meetings/${others}`)).statusCode).toBe(200);
+    // What others have done in other meetings is left out.
+    expect(body.items.some((i) => i.title.includes('Someone else’s'))).toBe(false);
 
     // Finnish, and another time zone: the meeting times are shown in it, and the late call moves to the next day.
     const fi = (await feed(t, token, `?date=${TODAY}&tz=Asia/Tokyo`, 'fi')).json() as Feed;
     expect(fi.items.map((i) => [i.id, i.time, i.title])).toEqual([
       [`meeting:${allDay}`, '2026-06-10T00:00:00+09:00', 'Strategy day'],
       [`action:${mineDue}:due`, '2026-06-10T00:00:00+09:00', 'Toimenpide erääntyy: Send the offer'],
+      [`action:${viewersDue}:due`, '2026-06-10T00:00:00+09:00', 'Toimenpide erääntyy: Not mine'],
       [`meeting:${board}`, '2026-06-10T14:00:00+09:00', 'Board meeting'],
       [`action:${followed}:done`, '2026-06-10T14:30:00+09:00', 'Toimenpide tehty: Book the room'],
       [`action:${ownDone}:done`, '2026-06-10T14:45:00+09:00', 'Toimenpide tehty: Call the bank'],
       [`meeting:${weekly}`, '2026-06-10T16:00:00+09:00', 'Weekly team meeting'],
+      [`meeting:${others}`, '2026-06-10T18:00:00+09:00', 'Other team'],
     ]);
     expect(fi.items[1]!.detail).toBe('Kokous: Other team');
+    expect(fi.items[2]!.detail).toBe('Kokous: Other team. Vastuuhenkilö: viewer user');
     const tokyoTomorrow = (await feed(t, token, '?date=2026-06-11&tz=Asia/Tokyo')).json() as Feed;
     expect(tokyoTomorrow.items.map((i) => [i.id, i.time])).toEqual([
       [expect.stringMatching(/^action:\d+:due$/), '2026-06-11T00:00:00+09:00'],

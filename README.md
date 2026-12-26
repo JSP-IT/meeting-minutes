@@ -23,6 +23,8 @@ Everything runs on your own server with a single SQLite file. No external AI ser
 - [Screenshots](#screenshots)
 - [Quick start](#quick-start)
 - [Usage](#usage)
+- [Operating Modes and Deployment Options](#operating-modes-and-deployment-options)
+- [Integrations with other JSP-IT applications](#integrations-with-other-jsp-it-applications)
 - [Configuration](#configuration)
 - [Roles and permissions](#roles-and-permissions)
 - [Single sign-on and JSP-IT Business Suite](#single-sign-on-and-jsp-it-business-suite)
@@ -90,7 +92,7 @@ Open <http://localhost:3000>. On the first visit the app asks you to create the 
 The database lives in the `meeting-minutes-data` volume.
 
 Ready-made images for `linux/amd64` and `linux/arm64` are published with each release as
-`ghcr.io/jsp-it/meeting-minutes:<version>` (for example `0.6.0`, or `0.6` for the latest 0.6 release).
+`ghcr.io/jsp-it/meeting-minutes:<version>` (for example `0.10.3`, or `0.10` for the latest 0.10 release).
 
 To try it with sample data instead (three demo users, templates and meetings), load it before creating any
 account (`--lang fi` loads the Finnish version):
@@ -114,7 +116,7 @@ Download `meeting-minutes-vX.Y.Z.tar.gz` from [Releases](https://github.com/JSP-
 it against `SHA256SUMS`, then:
 
 ```bash
-tar xzf meeting-minutes-v0.6.0.tar.gz && cd meeting-minutes-v0.6.0
+tar xzf meeting-minutes-v0.10.3.tar.gz && cd meeting-minutes-v0.10.3
 npm ci --omit=dev --workspace=server
 cd server && NODE_ENV=production COOKIE_SECURE=false node dist/index.js
 ```
@@ -175,6 +177,133 @@ curl -b jar -o minutes.pdf 'http://localhost:3000/api/meetings/1/export.pdf?lang
 
 All endpoints are listed in [docs/api.md](docs/api.md).
 
+## Operating Modes and Deployment Options
+
+Meeting Minutes works on its own, without JSP-IT Business Suite: one server with its own accounts, used with a browser.
+That is the default, and until you set up single sign-on or the suite it connects to no other server.
+
+| Mode | Support | In this app |
+| --- | --- | --- |
+| Standalone | Supported | The default. The first visitor makes the administrator account; no other service is needed. |
+| Server | Supported | The only way to run it: one process or container, with its SQLite file. |
+| Local | Not supported | Minutes are kept for everyone on the server, never only in one browser. The server itself can run on your own computer. |
+| Offline | Not supported | Writing the minutes needs a connection to the app's server. The internet is not needed. |
+| Isolated | Supported **from the next release** | `ISOLATED_MODE=true` stops every outbound connection. See [Isolated mode](#isolated-mode). |
+| Headless | Not applicable | There is no command-line tool, as people write the minutes. Scripts can use the [JSON API](#using-the-api), for example to fetch a PDF. |
+| Suite-integrated | Supported | Single sign-on, the dashboard, tasks, meeting rooms and agenda topics. See [Integrations](#integrations-with-other-jsp-it-applications). |
+
+| | |
+| --- | --- |
+| Needs a server | Yes, your own: Docker, or Node.js 24. One process per database. |
+| Internet | Not needed in use, when the single sign-on provider and the other apps are in your own network or not used |
+| Local network | From the browsers to the server, and from the server to the other apps that you have set |
+| Sign-in | Email and password, [single sign-on](#single-sign-on-and-jsp-it-business-suite), or both |
+| Where the data is | In one SQLite file on the server (`DATABASE_PATH`; in Docker the volume `meeting-minutes-data`) |
+| Data this app owns | Meetings with their agendas, participants and minutes, decisions, action items and templates |
+| Synchronization | None. Every browser uses the same server. A room booking follows its meeting, one way. |
+| Backup and restore | See [Backup and restore](#backup-and-restore) |
+
+### Isolated mode
+
+With `ISOLATED_MODE=true` the app opens no connection to any other server, whatever the other settings say.
+
+- **What is off.** Single sign-on, the link to the dashboard, the bell and the messages, **Send as a task**, **Book a
+  room** and **Add from other apps** are off, and the addresses that the suite and its other apps call (`/api/suite/…`)
+  answer *not found*. The settings that are ignored are named in the server's log at start, without their values.
+  `AUTH_LOCAL_LOGIN=false` is ignored too, because passwords are the only way to sign in.
+- **What shows it.** Administrators see an *Isolated* badge on every page and a notice under *Settings*.
+- **If everyone has used single sign-on,** no administrator has a password. The setup page then opens again. It gives a
+  password and the administrator role to the person whose email address is typed, or makes a new account if there is
+  none with that address. It asks for a code that is only in the server's log and changes at every start:
+
+  ```bash
+  docker compose logs meeting-minutes | grep '"code"'
+  ```
+
+  The others get their passwords from that administrator under *Users*.
+- **What stays.** Everything else. Tasks, rooms and topics that were linked earlier keep their links and last known
+  status. A booked room does not follow its meeting in this mode, and nothing is sent later: change or cancel the booking
+  in Office Booking.
+- **A typing error stops the start.** The value is `true` or `false`; anything else is refused, so that an installation
+  does not connect out by mistake.
+
+### When something is not available
+
+- **The app's server:** the pages do not work. Text that is not saved stays only on the open page, so keep the page open
+  and save when the server answers.
+- **The internet:** no effect on the app itself.
+- **The single sign-on provider:** signing in through it fails with a page that says so. People who are signed in go on
+  writing, but may be asked to sign in again for the features that use other apps. Passwords work if they are on.
+- **The suite's dashboard:** the bell and the messages are missing; the rest works.
+- **Business Checklists or Employee Onboarding:** the dialog names the app that does not answer. The action item stays as
+  it is, and a task sent earlier shows its last known status.
+- **Office Booking:** the meeting is saved, and its booking shows that it is out of step, with **Try again**.
+- **An app with agenda topics:** it is named in the dialog, and the items of the others are listed.
+
+### Examples
+
+- **An association's secretary on one computer:** `docker compose up -d --build` as in [Quick start](#quick-start). It
+  answers only on that computer until you put a reverse proxy with HTTPS in front of it.
+- **In the suite:** the suite's Compose file sets single sign-on, `SUITE_URL`, `SUITE_TASK_URLS`, `SUITE_BOOKING_URL` and
+  `SUITE_AGENDA_URLS` for you. Outside it, set only those you use: with single sign-on and
+  `SUITE_BOOKING_URL`, for example, meetings get rooms and the other features stay hidden.
+- **In a network without internet.** Fetch the image on another computer, carry the file over, and start it isolated:
+
+  ```bash
+  docker pull ghcr.io/jsp-it/meeting-minutes:<version>
+  docker save -o meeting-minutes.tar ghcr.io/jsp-it/meeting-minutes:<version>
+  # on the server without internet
+  docker load -i meeting-minutes.tar
+  docker run -d --name meeting-minutes --restart unless-stopped -p 127.0.0.1:3000:3000 \
+    -v meeting-minutes-data:/data -e TZ=Europe/Helsinki -e COOKIE_SECURE=false -e ISOLATED_MODE=true \
+    ghcr.io/jsp-it/meeting-minutes:<version>
+  ```
+
+  `COOKIE_SECURE=false` is only for plain HTTP; leave it out when a reverse proxy serves the app over HTTPS.
+
+**Limitations:** one server process per database, and no email, invitations, reminders or webhooks in any mode. How the
+modes work in the whole suite: [operating modes](https://github.com/JSP-IT/jsp-business-suite/blob/main/docs/operating-modes.md).
+
+## Integrations with other JSP-IT applications
+
+Every integration is optional, and its buttons appear only when its setting is given and single sign-on is on.
+
+| Application | Integration | Data exchanged | Requirements |
+| --- | --- | --- | --- |
+| Business Checklists, Employee Onboarding | [**Action items as tasks**](#action-items-as-tasks-in-other-apps), from this app | Out: title, details, deadline, responsible person's email, link to the meeting. Back: the task's link and whether it is done. | `SUITE_TASK_URLS`; a role in the other app |
+| Office Booking | [**Meeting rooms**](#meeting-rooms-from-office-booking), both ways | In: the rooms and whether they are free. Out: the meeting's title, time and link, and later changes. | `SUITE_BOOKING_URL`; a role in Office Booking |
+| Contract Reminder, Document Expiry Tracker, Business Checklists, Office Booking, Employee Onboarding, Quotation Calculator, Equipment Checkout, Handover Log, Cashflow Planner, JSP-StaffManager, Business Calendar | [**Agenda topics**](#agenda-topics-from-other-apps), to this app | Title, date, details and link of the coming items the person sees there | `SUITE_AGENDA_URLS`; a role in the other app |
+| Business Calendar | **Meetings and deadlines**, from this app | The person's meetings and own action items, with links | Single sign-on; `SUITE_AGENDA_URLS` in Business Calendar |
+| JSP-IT Business Suite | **Dashboard**, from this app | The person's counts, meetings and action items of the day, and notifications | Single sign-on |
+| JSP-IT Business Suite | [**Bell and messages**](#notifications-and-messages-in-the-suite), to this app | Number of unread notifications, and the administrators' messages | `SUITE_URL` |
+| JSP-IT Business Suite | **Example data, [export and import](#moving-to-another-suite-installation)**, both ways | Example records; all of the app's own data as one JSON document | Single sign-on, administrator |
+
+**Files:** minutes as PDF and Markdown, for any program. There is no file import in the app.
+
+**An action item becomes a checklist.** "Order new first aid kits" is sent to Business Checklists for Jari. He completes it
+there, and the action item shows **Done** the next time an editor opens it.
+
+**A meeting gets a room.** The meeting is on Tuesday at 10–11. **Book a room** shows which rooms are free then. When the
+meeting moves to 13, the booking moves too, or the page says why it could not.
+
+**A deadline gets on the agenda.** A maintenance contract ends next month. **Add from other apps** offers it from Contract
+Reminder, and the topic on the agenda links to the contract.
+
+- **Configuration:** the settings are in [Configuration](#configuration), and each feature is described in detail under
+  [Single sign-on and JSP-IT Business Suite](#single-sign-on-and-jsp-it-business-suite).
+- **Sign-in and roles:** every call has the signed-in person's own access token, so the other app applies the person's own
+  role. Using the features here needs the editor or administrator role, and a sign-in through single sign-on. There are
+  no shared service accounts.
+- **Who owns the data:** the meeting, its decisions and action items belong to this app; the task, the booking and the
+  contract to theirs. Here are only their link, title and last known status. Sending the same action item or booking
+  again does not make a second one.
+- **When the other app is away or this app is isolated:** the meeting itself always works. See
+  [When something is not available](#when-something-is-not-available).
+- **Limitations:** a topic keeps the title it had when it was added. A task's status is asked when an editor opens the
+  action items, not in the background.
+
+How the apps of the suite work together: [app connections](https://github.com/JSP-IT/jsp-business-suite/blob/main/docs/app-connections.md).
+
 ## Configuration
 
 All settings are environment variables; see [.env.example](.env.example).
@@ -198,11 +327,12 @@ All settings are environment variables; see [.env.example](.env.example).
 | `OIDC_CLIENT_SECRET` | – | The client secret (or `OIDC_CLIENT_SECRET_FILE`, a file that holds it). |
 | `OIDC_PROVIDER_NAME` | – | Name on the sign-in button, for example `JSP-IT Business Suite`. |
 | `AUTH_LOCAL_LOGIN` | `true` | `false` turns off password sign-in, the first-run setup page and user and password management when single sign-on is on. |
-| `SUITE_URL` | – | Address of the JSP-IT Business Suite dashboard, linked from the navigation. With single sign-on it also turns on the [suite bar](#notifications-and-messages-in-the-suite) (the bell and the administrators' messages). |
+| `SUITE_URL` | – | Address of the JSP-IT Business Suite dashboard. The link back to it is first in the sidebar, or in the top bar on small screens. With single sign-on it also turns on the [suite bar](#notifications-and-messages-in-the-suite) (the bell and the administrators' messages). |
 | `SUITE_INTERNAL_URL` | `SUITE_URL` | The dashboard's address for calls from this server (the suite bar), for example `http://portal:8080` inside the suite's network. |
 | `SUITE_TASK_URLS` | – | Internal base URLs of the JSP-IT Business Suite apps that take action items as tasks, comma separated, for example `http://business-checklists:3000,http://employee-onboarding:8000`. Needs single sign-on; empty hides the feature. See [Action items as tasks](#action-items-as-tasks-in-other-apps). |
 | `SUITE_BOOKING_URL` | – | Internal base URL of Office Booking, for example `http://office-booking:8080`, to book meeting rooms for meetings. Needs single sign-on; empty hides the feature. See [Meeting rooms from Office Booking](#meeting-rooms-from-office-booking). |
 | `SUITE_AGENDA_URLS` | – | Internal base URLs of the JSP-IT Business Suite apps whose upcoming items can become agenda topics, comma separated, for example `http://contracts:8080,http://documents:8080`. This app itself is left out of the list. Needs single sign-on; empty hides the feature. See [Agenda topics from other apps](#agenda-topics-from-other-apps). |
+| `ISOLATED_MODE` | `false` | `true`: no connections to other servers at all, whatever the settings above say. `true` or `false`; anything else stops the start. See [Isolated mode](#isolated-mode). |
 
 Administrators set the **organization name** shown on exported minutes under *Settings*.
 
@@ -232,6 +362,8 @@ moves the app's data to another installation.
 Register the app at the provider as a confidential client with:
 
 - redirect URI `PUBLIC_URL/auth/oidc/callback`, post-logout redirect URI `PUBLIC_URL/`;
+- back-channel logout URL `<address of the app>/auth/oidc/backchannel-logout`, with the session id (`sid`) in the token.
+  The provider calls it, so the address must be one that the provider reaches;
 - PKCE (`S256`) and the scopes `openid profile email`;
 - the person's roles for the client in the claim `resource_access.<client id>.roles` (Keycloak's client roles):
   `viewer`, `editor` or `admin`. With several roles the most privileged one counts.
@@ -250,20 +382,24 @@ Then set `OIDC_ISSUER`, `OIDC_CLIENT_ID`, `OIDC_CLIENT_SECRET` and `PUBLIC_URL` 
   back to the page the person wanted, so a person already signed in there gets in without a click. It stays, with
   its button, after signing out (with a notice), when the session has ended, and for a minute after it last went to
   the provider, so that a browser that does not keep the app's cookies cannot loop.
-- **Signing out** also ends the session at the provider.
+- **Signing out** also ends the session at the provider. When the person signs out somewhere else, such as on the suite's
+  dashboard or in another app, or an administrator ends their session at the provider, the provider tells the app
+  (OpenID Connect Back-Channel Logout), and the session here ends at once. An open page then goes to the sign-in at its
+  next request. Sessions with a password, and those in other browsers, stay.
 - **Suite summary.** `GET /api/suite/summary` answers the suite dashboard with the number of planned meetings in
   the next 7 days, the person's own open and overdue action items and all overdue action items, each linking to the
   filtered meeting or action item list. It accepts only the provider's access tokens whose audience includes the
   app's client.
 - **Suite feed.** `GET /api/suite/feed?date=YYYY-MM-DD&tz=<IANA zone>` gives the suite dashboard's "Today" feed the
-  meetings of the day that the person takes part in (as a linked user or with their email address), the person's
-  own action items due on the day, and the action items marked done during the day (up to now) that are the
+  planned meetings of the day, the action items due on the day, each marked as the person's own or not (a meeting they take
+  part in, as a linked user or with their email address, or an action item they are responsible for), and the action items marked done during the day (up to now) that are the
   person's own or come from the person's meetings. Archived and cancelled meetings are left out. Meeting times are
   read in the server's time zone (`TZ`) and given in `tz`. Without `date` and `tz` the day is today in the server's
   time zone. It is authenticated like the summary.
-- **Suite agenda.** `GET /api/suite/agenda?from=YYYY-MM-DD&to=YYYY-MM-DD&tz=<IANA zone>` gives the feed's agenda
-  items (the person's meetings and own action items that are due) for every day from `from` to `to`, at most 92
-  days and 500 items, sorted by time, with the same ids as the feed. `from` and `to` are required; `tz` defaults to
+- **Suite agenda.** `GET /api/suite/agenda?from=YYYY-MM-DD&to=YYYY-MM-DD&tz=<IANA zone>` gives the
+  person's meetings and own action items that are due for every day from `from` to `to`, at most 92 days and 500 items,
+  sorted by time, with the same ids as the feed. With `scope=all`, for the dashboard's Today, it has also those of others,
+  by the same rules as the numbers of the summary. An overdue action item stays until it is done. `from` and `to` are required; `tz` defaults to
   the server's time zone. It is authenticated like the summary, for every role.
 - **Suite notifications.** `GET /api/suite/notifications?since=<RFC 3339 time>` gives the suite dashboard's bell the
   person's own notifications since `since` (default 30 days back), at most 100, newest first: the person's open
@@ -414,7 +550,8 @@ other app's name) linking to the item in its app.
   `SUITE_AGENDA_URLS`, or its host name in the suite next to this app's public address (`contracts.example.com` next
   to `meetings.example.com`). A topic whose link was not kept shows the app's name without a link.
 - **Moving.** The suite's export and import keep each topic's source and move its link to the app's new address. The
-  example data has one topic from Contract Reminder (without a link, so it works without that app). See the
+  example data has one topic from Contract Reminder. It links to the example contract there when the suite has given the
+  address (`PUT /api/suite/demo/links`), and works without that app too. See the
   [API reference](docs/api.md#agenda-topics-from-other-apps).
 
 ## Architecture
@@ -488,7 +625,9 @@ and the server's current date, not stored.
   search wildcards are escaped.
 - Strict security headers: Content-Security-Policy without inline scripts or styles, `X-Frame-Options: DENY`,
   `nosniff`, `Referrer-Policy: no-referrer`, HSTS when cookies are `Secure`; API responses are `no-store`.
-- The database file is created with `0600` permissions. Meeting data never leaves your server.
+- The database file is created with `0600` permissions. Meeting data stays on your server, except what people
+  send to the [other applications](#integrations-with-other-jsp-it-applications) you have connected. In
+  [isolated mode](#isolated-mode) the server opens no connections at all.
 
 See [SECURITY.md](SECURITY.md) for how to report a vulnerability and the deployment recommendations.
 

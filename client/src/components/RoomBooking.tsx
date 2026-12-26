@@ -131,7 +131,7 @@ export function RoomBookingSection({
         <Notice kind="warning">
           {t(outOfStep.sync === 'cancel' ? 'room.sync.notCancelled' : 'room.sync.notChanged')}{' '}
           {t(SYNC_REASONS[outOfStep.syncError] ?? 'room.failed', { message: outOfStep.syncMessage, name: outOfStep.bookedBy ?? '' })}{' '}
-          {outOfStep.syncError === 'sign_in' && <a href={signInUrl}>{t('suiteTask.signInLink')}</a>}
+          {outOfStep.syncError === 'sign_in' && !readOnly && <a href={signInUrl}>{t('suiteTask.signInLink')}</a>}
           {!readOnly && (
             <button type="button" className="button button--small" onClick={retry} disabled={busy}>
               <RotateCw size={14} aria-hidden="true" /> {t('room.retry')}

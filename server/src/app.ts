@@ -1,5 +1,6 @@
 import Fastify, { type FastifyInstance, type FastifyReply, type FastifyRequest } from 'fastify';
 import fastifyStatic from '@fastify/static';
+import { randomBytes } from 'node:crypto';
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { ZodError } from 'zod';
@@ -11,6 +12,7 @@ import { AttemptLimiter } from './auth/rate-limit.ts';
 import { OidcClient, PendingLogins } from './auth/oidc.ts';
 import { ConflictError, MeetingService, NotFoundError, TemplateService } from './services/meetings.ts';
 import { localDate } from './services/dates.ts';
+import { outboundFetch } from './outbound.ts';
 import { registerAuthRoutes } from './routes/auth.ts';
 import { registerMeetingRoutes } from './routes/meetings.ts';
 import { registerAdminRoutes } from './routes/admin.ts';
@@ -50,14 +52,14 @@ const SECURITY_HEADERS: Record<string, string> = {
 export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
   const { config, db } = deps;
   const now = deps.now ?? (() => new Date());
-  const oidc = config.oidc ? new OidcClient(config.oidc) : null;
+  const oidc = config.oidc ? new OidcClient(config.oidc, outboundFetch(config.isolated)) : null;
   const meetings = new MeetingService(db, now, () => localDate(now()));
   // Calling other JSP-IT Business Suite apps and the dashboard needs single sign-on (the person's own token) and a
   // setting: SUITE_TASK_URLS, SUITE_BOOKING_URL, SUITE_AGENDA_URLS or SUITE_URL (the suite bar). Only then are the
   // tokens kept.
   const suiteCalls =
     oidc && (config.suiteTaskUrls.length > 0 || config.suiteBookingUrl || config.suiteAgendaUrls.length > 0 || config.suiteInternalUrl)
-      ? new SuiteCalls({ db, oidc, now, fetch: deps.fetch })
+      ? new SuiteCalls({ db, oidc, now, fetch: outboundFetch(config.isolated, deps.fetch) })
       : null;
   const ctx: AppContext = {
     config,
@@ -69,6 +71,7 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
     loginLimiter: new AttemptLimiter(10, 15 * 60_000),
     oidc,
     pendingLogins: new PendingLogins(),
+    setupCode: randomBytes(12).toString('base64url'),
     suiteCalls,
     suiteTasks:
       suiteCalls && config.suiteTaskUrls.length > 0
@@ -94,6 +97,7 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
     bodyLimit: 1024 * 1024,
   });
 
+  app.decorate('setupCode', ctx.setupCode);
   app.decorateRequest('user', null);
   app.decorateRequest('sessionToken', null);
 

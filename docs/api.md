@@ -18,8 +18,8 @@ everything editors can.
 | Method | Path | Role | Description |
 |---|---|---|---|
 | GET | `/api/health` | – | `{"status":"ok"}` |
-| GET | `/api/auth/status` | – | `{ setupRequired, user, organizationName, localLogin, sso, suiteUrl, suiteTasks, suiteBooking, suiteAgenda, suiteBar, canChangePassword }`. `suiteTasks` is `true` when action items can be sent as tasks to other apps (see [Action items as tasks](#action-items-as-tasks-in-other-apps)), `suiteBooking` when meeting rooms can be booked from Office Booking (see [Meeting rooms](#meeting-rooms-from-office-booking)), `suiteAgenda` when agenda topics can be taken from other apps (see [Agenda topics](#agenda-topics-from-other-apps)), `suiteBar` when the suite bar may be shown (see [Suite bar](#suite-bar)). `sso` is `{ providerName }` when single sign-on is on, otherwise `null`. With single sign-on only (`AUTH_LOCAL_LOGIN=false`) also `ssoAuto` and `signedOut`: `ssoAuto` is `true` when nobody is signed in and the sign-in page should go straight to `/auth/oidc/login`; the response then sets the 60-second cookie `mm_sso_auto`, and while it lasts `ssoAuto` is `false` (loop guard). `signedOut` is `true` after sign-out (cookie `mm_signed_out`, 10 minutes, cleared at the next signed-in status), and then `ssoAuto` is `false`. |
-| POST | `/api/auth/setup` | – | First administrator: `{ name, email, password, organizationName?, locale? }`. Only while no users exist. `404` with `AUTH_LOCAL_LOGIN=false`. |
+| GET | `/api/auth/status` | – | `{ setupRequired, user, organizationName, localLogin, sso, suiteUrl, suiteTasks, suiteBooking, suiteAgenda, suiteBar, canChangePassword }`. `suiteTasks` is `true` when action items can be sent as tasks to other apps (see [Action items as tasks](#action-items-as-tasks-in-other-apps)), `suiteBooking` when meeting rooms can be booked from Office Booking (see [Meeting rooms](#meeting-rooms-from-office-booking)), `suiteAgenda` when agenda topics can be taken from other apps (see [Agenda topics](#agenda-topics-from-other-apps)), `suiteBar` when the suite bar may be shown (see [Suite bar](#suite-bar)). `sso` is `{ providerName }` when single sign-on is on, otherwise `null`. With single sign-on only (`AUTH_LOCAL_LOGIN=false`) also `ssoAuto` and `signedOut`: `ssoAuto` is `true` when nobody is signed in and the sign-in page should go straight to `/auth/oidc/login`; the response then sets the 60-second cookie `mm_sso_auto`, and while it lasts `ssoAuto` is `false` (loop guard). `signedOut` is `true` after sign-out (cookie `mm_signed_out`, 10 minutes, cleared at the next signed-in status), and then `ssoAuto` is `false`. `setupCode` is `true` when setup asks for a code from the server's log, and `isolated` is `true` for administrators in isolated mode; otherwise they are left out. |
+| POST | `/api/auth/setup` | – | First administrator: `{ name, email, password, organizationName?, locale? }`. Only while no users exist. `404` with `AUTH_LOCAL_LOGIN=false`. In isolated mode, when there are users but no administrator has a password, it needs `code` from the server's log (`400` with `wrong_setup_code` otherwise); if the email address is an existing user's, that user gets the password. |
 | POST | `/api/auth/login` | – | `{ email, password }`. Sets the session cookie. `401` on bad credentials, `429` when rate-limited. `404` with `AUTH_LOCAL_LOGIN=false`. |
 | POST | `/api/auth/logout` | – | Ends the session. For a single sign-on session the response has `logoutUrl`, the provider's sign-out address, where the client goes next. With single sign-on only it sets the `mm_signed_out` cookie, so the sign-in page shows a notice instead of going to the provider again. |
 | GET | `/api/me` | V | Current user. |
@@ -28,15 +28,17 @@ everything editors can.
 
 ## Single sign-on
 
-These are browser navigations outside `/api`, available when `OIDC_ISSUER` is set (otherwise `404`).
+These are outside `/api` and available when `OIDC_ISSUER` is set (otherwise `404`). The first two are browser navigations.
 
 | Method | Path | Description |
 |---|---|---|
 | GET | `/auth/oidc/login?next=<path>` | Starts sign-in at the provider (authorization code flow with PKCE). `next` is a local path to return to. |
 | GET | `/auth/oidc/callback` | The provider returns here (`PUBLIC_URL/auth/oidc/callback`). Starts a session and redirects to `next`, or shows why sign-in failed (`400`, `403` or `503`). |
+| POST | `/auth/oidc/backchannel-logout` | The provider tells that a session has ended there (OpenID Connect Back-Channel Logout 1.0): a form with `logout_token`. Ends the app's sessions of the token's `sid`, or without it all the single sign-on sessions of its `sub`. `200` with an empty body, also when there were none; `400` with `error: "invalid_request"` for a token that is not valid; `503` with `error: "unavailable"` when the provider's keys cannot be read. |
 
-Both are rate-limited to 120 requests a minute per client address, and each `/api/suite/` endpoint to 600 a minute
-per client address; too many requests get `429` with `error: "rate_limited"` and `Retry-After`.
+The first two are rate-limited to 120 requests a minute per client address, the last one to 6,000 (every sign-out comes
+from the provider's address), and each `/api/suite/` endpoint to 600; too many requests get `429` with
+`error: "rate_limited"` and `Retry-After`.
 
 ## JSP-IT Business Suite summary
 
@@ -88,19 +90,22 @@ Accept-Language: en
   "app": "meeting-minutes",
   "date": "2026-12-07",
   "items": [
-    { "id": "action:31:due", "kind": "agenda", "time": "2026-12-07T00:00:00+02:00", "allDay": true, "title": "Action item due: Send the offer", "detail": "Meeting: Sales meeting", "tone": "warning", "url": "https://meetings.example.com/meetings/11?tab=actions" },
-    { "id": "action:28:done", "kind": "activity", "time": "2026-12-07T09:12:40+02:00", "allDay": false, "title": "Action item done: Book the room", "detail": "Meeting: Weekly team meeting", "tone": "good", "url": "https://meetings.example.com/meetings/12?tab=actions" },
-    { "id": "meeting:12", "kind": "agenda", "time": "2026-12-07T10:00:00+02:00", "end": "2026-12-07T11:00:00+02:00", "allDay": false, "title": "Weekly team meeting", "detail": "Meeting room 2", "tone": "neutral", "url": "https://meetings.example.com/meetings/12" }
+    { "id": "action:31:due", "kind": "agenda", "time": "2026-12-07T00:00:00+02:00", "allDay": true, "title": "Action item due: Send the offer", "detail": "Meeting: Sales meeting", "tone": "warning", "url": "https://meetings.example.com/meetings/11?tab=actions", "mine": true },
+    { "id": "action:28:done", "kind": "activity", "time": "2026-12-07T09:12:40+02:00", "allDay": false, "title": "Action item done: Book the room", "detail": "Meeting: Weekly team meeting", "tone": "good", "url": "https://meetings.example.com/meetings/12?tab=actions", "mine": false },
+    { "id": "meeting:12", "kind": "agenda", "time": "2026-12-07T10:00:00+02:00", "end": "2026-12-07T11:00:00+02:00", "allDay": false, "title": "Weekly team meeting", "detail": "Meeting room 2", "tone": "neutral", "url": "https://meetings.example.com/meetings/12", "mine": true }
   ]
 }
 ```
 
-- `agenda`: meetings the person takes part in (a participant linked to the person's user or with their email
-  address), neither archived nor cancelled, `neutral`. Meeting times are read in the server's time zone and given
-  in `tz`; `end` comes from the end time. A meeting without a start time is `allDay` on its date. Also the person's
-  own action items that are not done and are due on the date (`allDay`, `warning`).
+- `agenda`: the planned meetings of the day, and those already held that the person takes part in (a participant linked
+  to the person's user or with their email address); not archived or cancelled ones, `neutral`. Meeting times are read in the server's time zone and given
+  in `tz`; `end` comes from the end time. A meeting without a start time is `allDay` on its date. Also
+  everyone's action items that are not done and are due on the date (`allDay`), the person's own first: `warning`, or
+  `danger` and a title that says so when the date has passed.
 - `activity` (`good`): action items marked done during the day, up to now, that are the person's own or come from
   a meeting the person takes part in (not of an archived meeting, like the action item list).
+- `mine` is `true` for a meeting the person takes part in and for an action item whose responsible person is their user,
+  otherwise `false`. A name that was only typed does not make it theirs.
 - At most 50 items, sorted by `time`. Titles are cut to 160 characters.
 
 ## JSP-IT Business Suite agenda
@@ -123,15 +128,24 @@ Accept-Language: en
   "from": "2026-12-07",
   "to": "2026-12-13",
   "items": [
-    { "id": "meeting:12", "kind": "agenda", "time": "2026-12-07T10:00:00+02:00", "end": "2026-12-07T11:00:00+02:00", "allDay": false, "title": "Weekly team meeting", "detail": "Meeting room 2", "tone": "neutral", "url": "https://meetings.example.com/meetings/12" },
-    { "id": "action:31:due", "kind": "agenda", "time": "2026-12-09T00:00:00+02:00", "allDay": true, "title": "Action item due: Send the offer", "detail": "Meeting: Sales meeting", "tone": "warning", "url": "https://meetings.example.com/meetings/11?tab=actions" }
+    { "id": "meeting:12", "kind": "agenda", "time": "2026-12-07T10:00:00+02:00", "end": "2026-12-07T11:00:00+02:00", "allDay": false, "title": "Weekly team meeting", "detail": "Meeting room 2", "tone": "neutral", "url": "https://meetings.example.com/meetings/12", "mine": true },
+    { "id": "action:31:due", "kind": "agenda", "time": "2026-12-09T00:00:00+02:00", "allDay": true, "title": "Action item due: Send the offer", "detail": "Meeting: Sales meeting", "tone": "warning", "url": "https://meetings.example.com/meetings/11?tab=actions", "mine": true }
   ]
 }
 ```
 
-The items are the feed's `agenda` items (see above) of every day in the range, with the same fields and ids, so the
-same meeting or action item has the same id in both. Meetings happen once; nothing repeats. At most 500 items,
-sorted by `time` and then `id`.
+The items are as the feed's `agenda` items (see above) of every day in the range, with the same fields and ids, so the
+same meeting or action item has the same id in both. Meetings happen once; nothing repeats.
+
+- `scope` (optional) chooses whose items. Without it there are the meetings the person takes part in and their own action
+  items, for a personal calendar. `scope=all`, which the dashboard's Today uses, gives the same as the feed: also the
+  planned meetings and the action items of others, which every user sees in the app. Any other value is ignored.
+- With `scope=all` the action items before today are as many as the summary's `overdue_actions`, those that are `mine` as
+  many as `my_overdue_actions`, and the planned meetings from today to 7 days ahead as many as `upcoming_meetings`, as long
+  as the range covers them.
+- An open action item stays on its due date with the tone `danger` until it is done. With `scope=all` its title says that
+  it is overdue; without it the title stays the same, as calendars keep it.
+- At most 500 items, sorted by `time` and then `id`: the first ones, or with `scope=all` the ones nearest to now.
 
 ## JSP-IT Business Suite notifications
 
@@ -193,8 +207,8 @@ Both routes are rate-limited (600 requests a minute per client address and route
 ## JSP-IT Business Suite demo data
 
 The suite's administrators can fill the app with an example company's data and remove it again without touching
-real data. Authenticated like the summary; `GET` is open to every role, `POST` and `DELETE` need the `admin` role
-in the token (`403` otherwise). All three answer with the state after the request:
+real data. Authenticated like the summary; `GET` is open to every role, the others need the `admin` role
+in the token (`403` otherwise). All of them answer with the state after the request:
 
 ```json
 { "contract": 1, "app": "meeting-minutes", "demo": { "present": true, "items": 187 } }
@@ -207,7 +221,14 @@ participants, agenda, decisions and action items, and a filled-in organization n
 |---|---|---|---|
 | GET | `/api/suite/demo` | V | Whether demo data is there. |
 | POST | `/api/suite/demo?tz=<IANA zone>` | A | Adds the demo data, replacing any that is there, in the language of `Accept-Language`. Dates are relative to today in `tz` (default: the server's time zone); an invalid `tz` gives `400`. |
+| PUT | `/api/suite/demo/links` | A | Gives the demo data links to the demo records of other apps: `{ "links": { "contract-maintenance": "https://contracts.example.com/contracts/12" } }`. |
 | DELETE | `/api/suite/demo` | A | Removes every demo row and nothing else. |
+
+Only the suite knows the other apps' addresses, so it sends the links after adding the demo data. This app knows the key
+`contract-maintenance`, the agenda topic from Contract Reminder, and ignores others. Only demo rows change, and
+repeating the request is harmless. A body of another shape, more than 100 links, or an address that is not an absolute
+`http` or `https` address of at most 2000 characters gives `400`. A topic keeps an address of at most 500 characters; a
+longer one is not used.
 
 The demo is "Example Ltd" (in Finnish "Esimerkki Oy"): five disabled demo users with `@demo.invalid` addresses, three
 meeting templates, 16 meetings from three months ago to two months ahead (held ones with minutes, decisions and

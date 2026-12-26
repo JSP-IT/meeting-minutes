@@ -58,6 +58,56 @@ describe('suite demo data', () => {
     for (const method of ['GET', 'POST', 'DELETE'] as const) expect((await suite(plain, method, '/api/suite/demo', 'x')).statusCode).toBe(404);
   });
 
+  it('takes links from the suite to its example topics only', async () => {
+    const { t, admin, token } = await adminApp();
+    const put = (body: unknown, bearer: string | undefined = token) =>
+      t.app.inject({
+        method: 'PUT',
+        url: '/api/suite/demo/links',
+        headers: { 'content-type': 'application/json', ...(bearer ? { authorization: `Bearer ${bearer}` } : {}) },
+        payload: JSON.stringify(body),
+      });
+    const contract = 'https://contracts.example.test/contracts/12';
+    const links = { 'contract-maintenance': contract, 'handover-evening': 'https://handovers.example.test/handovers/3', constructor: 'https://x.example.test/' };
+    const topics = () => t.db.prepare("SELECT demo, title, source_url AS url FROM agenda_items WHERE source_app = 'contract-reminder' ORDER BY demo").all();
+
+    // Without example data nothing happens.
+    expect((await put({ links })).json()).toEqual({ contract: 1, app: 'meeting-minutes', demo: { present: false, items: 0 } });
+    // A real topic from the same item, for example in a copy of the example meeting, is never changed.
+    const real = (await admin.post('/api/meetings', { title: 'Real', meetingDate: '2026-06-12' })).json() as { id: number };
+    t.db.prepare("INSERT INTO agenda_items (meeting_id, position, title, source_app, source_app_name, source_item_id) VALUES (?, 0, 'Real topic', 'contract-reminder', 'Contract Reminder', 'deadline:demo-maintenance:expiry')").run(real.id);
+    const title = 'Contract ends: Property maintenance agreement';
+    const added = (await suite(t, 'POST', '/api/suite/demo', token, 'en')).json() as Demo;
+    for (let i = 0; i < 2; i++) {
+      const res = await put({ links });
+      expect(res.statusCode, res.body).toBe(200);
+      expect(res.json()).toEqual(added);
+      expect(topics()).toEqual([{ demo: 0, title: 'Real topic', url: '' }, { demo: 1, title, url: contract }]);
+    }
+    const meetingId = (t.db.prepare("SELECT meeting_id AS id FROM agenda_items WHERE demo = 1 AND source_app <> ''").get() as { id: number }).id;
+    expect((await admin.get(`/api/meetings/${meetingId}`)).json().agenda).toContainEqual(expect.objectContaining({ title, source: expect.objectContaining({ app: 'contract-reminder', url: contract }) }));
+
+    // Anything else than the agreed body changes nothing.
+    const many = Object.fromEntries(Array.from({ length: 101 }, (_, i) => [`key-${i}`, contract]));
+    const bad = [null, [], {}, { links: [] }, { links: 'x' }, { links: { 'contract-maintenance': 1 } }, { links: many }];
+    for (const url of ['', '/contracts/12', 'javascript:alert(1)', 'ftp://x.example.test/', 'https://', 'https://x.example.test/a b', `https://x.example.test/${'a'.repeat(2000)}`]) bad.push({ links: { 'contract-maintenance': url } } as never);
+    for (const body of bad) expect((await put(body)).statusCode, JSON.stringify(body)?.slice(0, 80)).toBe(400);
+    expect((await put({ links }, '')).statusCode).toBe(401);
+    const editor = await provider.sign(person('sub-editor', 'editor@example.com', CLIENT_ID, 'editor'));
+    expect((await put({ links: { 'contract-maintenance': 'https://other.example.test/' } }, editor)).statusCode).toBe(403);
+    expect(topics()).toContainEqual({ demo: 1, title, url: contract });
+
+    // A fresh set starts without links, and removing the set removes them.
+    await suite(t, 'POST', '/api/suite/demo', token, 'fi');
+    expect(topics()).toContainEqual({ demo: 1, title: 'Sopimus päättyy: Kiinteistön huoltosopimus', url: '' });
+    await put({ links });
+    await suite(t, 'DELETE', '/api/suite/demo', token);
+    expect(topics()).toEqual([{ demo: 0, title: 'Real topic', url: '' }]);
+
+    const plain = await makeApp();
+    expect((await plain.app.inject({ method: 'PUT', url: '/api/suite/demo/links', payload: { links } })).statusCode).toBe(404);
+  });
+
   it('lets every role look and only administrators add or remove', async () => {
     const { t, admin, token } = await adminApp();
     const viewer = await userClient(t.app, admin, 'viewer', 'viewer@example.com');
@@ -402,9 +452,12 @@ describe('suite agenda', () => {
       title: 'First day',
       tone: 'neutral',
       url: `${PUBLIC_URL}/meetings/${first}`,
+      mine: true,
     });
 
-    // The same items, word for word, as the feed's agenda items of each day.
+    // With scope=all the same items, word for word, as the feed's agenda items of each day.
+    const all = (await agenda(t, token, '?from=2026-06-08&to=2026-06-12&tz=Europe/Helsinki&scope=all', 'en')).json() as Agenda;
+    expect(all.items.length).toBeGreaterThan(body.items.length);
     const fromFeed = async (from: string, days: number, tz: string, lang: string) => {
       const items: Item[] = [];
       for (let d = 0; d < days; d += 1) {
@@ -414,14 +467,15 @@ describe('suite agenda', () => {
       return items;
     };
     const sortById = (items: Item[]) => [...items].sort((a, b) => (a.id < b.id ? -1 : 1));
-    expect(sortById(body.items)).toEqual(sortById(await fromFeed('2026-06-08', 5, 'Europe/Helsinki', 'en')));
+    expect(sortById(all.items)).toEqual(sortById(await fromFeed('2026-06-08', 5, 'Europe/Helsinki', 'en')));
 
     // Another time zone and language: the late call moves out of the range, the meeting before it moves in.
     const tokyo = (await agenda(t, token, '?from=2026-06-08&to=2026-06-12&tz=Asia/Tokyo', 'fi')).json() as Agenda;
     expect(tokyo.items.map((i) => i.id)).toContain(`meeting:${before}`);
     expect(tokyo.items.map((i) => i.id)).not.toContain(`meeting:${late}`);
     expect(tokyo.items.find((i) => i.id === `action:${dueLast}:due`)!.title).toBe('Toimenpide erääntyy: Due on the last day');
-    expect(sortById(tokyo.items)).toEqual(sortById(await fromFeed('2026-06-08', 5, 'Asia/Tokyo', 'fi')));
+    const allTokyo = (await agenda(t, token, '?from=2026-06-08&to=2026-06-12&tz=Asia/Tokyo&scope=all', 'fi')).json() as Agenda;
+    expect(sortById(allTokyo.items)).toEqual(sortById(await fromFeed('2026-06-08', 5, 'Asia/Tokyo', 'fi')));
     const times = tokyo.items.map((i) => Date.parse(i.time));
     expect([...times].sort((a, b) => a - b)).toEqual(times);
 
@@ -435,7 +489,7 @@ describe('suite agenda', () => {
     const { t, token, callerId } = await adminApp();
     await suite(t, 'POST', '/api/suite/demo', token, 'en');
     const from = addDays(TODAY, -7);
-    const body = (await agenda(t, token, `?from=${from}&to=${addDays(TODAY, 30)}&tz=Europe/Helsinki`)).json() as Agenda;
+    const body = (await agenda(t, token, `?from=${from}&to=${addDays(TODAY, 30)}&tz=Europe/Helsinki&scope=all`)).json() as Agenda;
     expect(body.items.length).toBeGreaterThan(10);
     const feedItems: Item[] = [];
     for (let d = 0; d <= 37; d += 1) {

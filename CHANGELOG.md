@@ -6,6 +6,34 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+### Added
+
+- **Isolated mode** (`ISOLATED_MODE=true`) for an installation without internet or one that is kept apart from every
+  other system: the app makes no connections to other servers, whatever the other settings say. Single sign-on and the
+  suite features (also tasks in other apps, room bookings and agenda topics from other apps) are off, people sign in
+  with passwords, and administrators see a badge on every page and a notice under *Settings*. When everyone has used
+  single sign-on, the setup page gives an administrator a password with a code from the server's log.
+- In the example data that JSP-IT Business Suite adds, the agenda topic from Contract Reminder can link to the example
+  contract there. The suite gives the address.
+- Today on the JSP-IT Business Suite dashboard can tell your own meetings and action items from those of others.
+- Signing out of JSP-IT Business Suite, or of any of its apps, now signs you out here too. Before, this app stayed signed
+  in, also for the next person at a shared computer. Those who run single sign-on without the suite set the back-channel
+  logout address at their provider. It works for sign-ins made after the update.
+
+### Changed
+
+- The link back to JSP-IT Business Suite is always in the header. On a phone it was only in the menu.
+
+### Fixed
+
+- Today on the JSP-IT Business Suite dashboard gets the same overdue action items and the same coming meetings that this
+  app counts. It had only your own, although the numbers beside it were everyone's. Overdue action items are now marked as
+  overdue and not only as due. Calendar subscriptions have the same items as before.
+- On small screens the ends of the rows on the *Users* and *Meetings* pages, such as the buttons, could be outside the
+  screen, and the page could scroll sideways. Everything now fits, or the table scrolls by itself.
+- On the narrowest phones the date and the time of a new meeting were on top of each other.
+- A grey smudge in the top left corner is gone: it was the shadow of the hidden link that skips to the content.
+
 ## [0.10.3] - 2026-12-26
 
 ### Changed

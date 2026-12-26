@@ -65,6 +65,29 @@ export function addDemo(db: Db, caller: SessionUser, lang: Lang, tz: string, now
   });
 }
 
+/** The item of Contract Reminder's agenda that the example customer meeting has as a topic. */
+const MAINTENANCE_CONTRACT = { app: 'contract-reminder', appName: 'Contract Reminder', itemId: 'deadline:demo-maintenance:expiry' };
+
+/** The example topics that take a link from the suite, by the suite's keys of the example records. */
+const LINKED_TOPICS: Record<string, DemoSource> = { 'contract-maintenance': MAINTENANCE_CONTRACT };
+
+/** The longest link that a topic keeps, as in the export document: a copy of an example meeting is a real one. */
+const MAX_TOPIC_LINK = 500;
+
+/**
+ * Sets the links of the example topics to the example records of other apps, whose addresses only the suite knows. Only
+ * rows of the example data change; keys that this app does not know are ignored. Removing the example data removes them.
+ */
+export function setDemoLinks(db: Db, links: Record<string, string>): void {
+  const set = db.prepare('UPDATE agenda_items SET source_url = ? WHERE demo = 1 AND source_app = ? AND source_item_id = ?');
+  transaction(db, () => {
+    for (const [key, url] of Object.entries(links)) {
+      const topic = Object.hasOwn(LINKED_TOPICS, key) ? LINKED_TOPICS[key] : undefined;
+      if (topic && url.length <= MAX_TOPIC_LINK) set.run(url, topic.app, topic.itemId);
+    }
+  });
+}
+
 type PersonKey = 'me' | 'maija' | 'juha' | 'anna' | 'timo' | 'laura' | 'customer';
 type Attendance = 'invited' | 'present' | 'absent' | 'excused';
 type Status = 'planned' | 'held' | 'cancelled';
@@ -112,8 +135,8 @@ interface DemoMeeting {
 }
 
 /**
- * An item of another app's agenda that a demo topic was added from. It has no link: the demo cannot know the other
- * app's address, and the topic works without that app.
+ * An item of another app's agenda that a demo topic was added from. It has no link at first: the demo cannot know the
+ * other app's address, and the topic works without that app. The suite gives the link afterwards (setDemoLinks).
  */
 interface DemoSource {
   app: string;
@@ -409,7 +432,7 @@ function content(lang: Lang): { organization: string; templates: DemoTemplate[];
           'juha',
           10,
           '',
-          { app: 'contract-reminder', appName: 'Contract Reminder', itemId: 'deadline:demo-maintenance:expiry' },
+          MAINTENANCE_CONTRACT,
         ],
         [t('Jatkosopimuksen sisältö ja hinnoittelu', 'Scope and pricing of the renewal'), 'me', 30, ''],
         [t('Seuraavat askeleet', 'Next steps'), null, 15, ''],

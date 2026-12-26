@@ -46,6 +46,10 @@ export interface Config {
    * sign-on is off: the feature is then hidden.
    */
   suiteAgendaUrls: string[];
+  /** ISOLATED_MODE: no connections to other servers at all, whatever the other settings say. */
+  isolated: boolean;
+  /** Names of the settings that isolated mode ignores. */
+  ignoredSettings: string[];
 }
 
 export interface OidcConfig {
@@ -137,10 +141,40 @@ function agendaUrls(value: string | undefined, publicUrl: string | null, errors:
   return urls;
 }
 
+/** Settings that make the app connect to another server. */
+const OUTBOUND_SETTINGS = [
+  'OIDC_ISSUER',
+  'OIDC_CLIENT_ID',
+  'OIDC_CLIENT_SECRET',
+  'OIDC_CLIENT_SECRET_FILE',
+  'OIDC_PROVIDER_NAME',
+  'SUITE_URL',
+  'SUITE_INTERNAL_URL',
+  'SUITE_TASK_URLS',
+  'SUITE_BOOKING_URL',
+  'SUITE_AGENDA_URLS',
+];
+
+type Connections = Pick<
+  Config,
+  'publicUrl' | 'oidc' | 'localLogin' | 'suiteUrl' | 'suiteInternalUrl' | 'suiteTaskUrls' | 'suiteBookingUrl' | 'suiteAgendaUrls' | 'isolated' | 'ignoredSettings'
+>;
+
+/** ISOLATED_MODE. A typing error stops the start: it must not leave an installation connecting out. */
+function isolatedMode(value: string | undefined): boolean {
+  if (value === 'true') return true;
+  if (value === undefined || value === '' || value === 'false') return false;
+  throw new Error('Invalid configuration: ISOLATED_MODE must be true or false');
+}
+
 /** Single sign-on settings of the JSP-IT Business Suite integration contract (version 1). */
-function loadSso(
-  env: NodeJS.ProcessEnv,
-): Pick<Config, 'publicUrl' | 'oidc' | 'localLogin' | 'suiteUrl' | 'suiteInternalUrl' | 'suiteTaskUrls' | 'suiteBookingUrl' | 'suiteAgendaUrls'> {
+function loadSso(env: NodeJS.ProcessEnv): Connections {
+  if (isolatedMode(env.ISOLATED_MODE)) {
+    // Passwords are the only way in, so AUTH_LOCAL_LOGIN=false does not count either.
+    const ignoredSettings = OUTBOUND_SETTINGS.filter((name) => env[name]?.trim());
+    if (!bool(env.AUTH_LOCAL_LOGIN, true)) ignoredSettings.push('AUTH_LOCAL_LOGIN');
+    return { publicUrl: null, oidc: null, localLogin: true, suiteUrl: null, suiteInternalUrl: null, suiteTaskUrls: [], suiteBookingUrl: null, suiteAgendaUrls: [], isolated: true, ignoredSettings };
+  }
   const errors: string[] = [];
   const publicUrl = baseUrl('PUBLIC_URL', env.PUBLIC_URL, errors);
   const suiteUrl = baseUrl('SUITE_URL', env.SUITE_URL, errors);
@@ -177,6 +211,8 @@ function loadSso(
     suiteTaskUrls: oidc ? suiteTaskUrls : [],
     suiteBookingUrl: oidc ? suiteBookingUrl : null,
     suiteAgendaUrls: oidc ? suiteAgendaUrls : [],
+    isolated: false,
+    ignoredSettings: [],
   };
 }
 

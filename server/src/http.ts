@@ -13,6 +13,9 @@ import type { SuiteBar } from './services/suite-bar.ts';
 import type { SuiteAgendaTopics } from './services/suite-agenda-topics.ts';
 
 declare module 'fastify' {
+  interface FastifyInstance {
+    setupCode: string;
+  }
   interface FastifyRequest {
     user: SessionUser | null;
     sessionToken: string | null;
@@ -32,6 +35,8 @@ export interface AppContext {
   /** Single sign-on client, or null when OIDC_ISSUER is not set. */
   oidc: OidcClient | null;
   pendingLogins: PendingLogins;
+  /** The code from the server's log for the setup page of isolated mode (see setupState). New at every start. */
+  setupCode: string;
   /** Calls to other JSP-IT Business Suite apps with the person's tokens; null when no such feature is configured. */
   suiteCalls: SuiteCalls | null;
   /** Action items as tasks in other apps (SUITE_TASK_URLS); null when not configured or without single sign-on. */

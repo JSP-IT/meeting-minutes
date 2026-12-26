@@ -35,9 +35,12 @@ export const suiteFeedQuery = z.object({ date: isoDate.optional(), tz: timeZone.
 /** The longest range of the JSP-IT Business Suite agenda, in days including both ends. */
 export const MAX_AGENDA_DAYS = 92;
 
-/** Query of the JSP-IT Business Suite agenda: the days from `from` to `to` (both required, inclusive) in the zone `tz`. */
+/**
+ * Query of the JSP-IT Business Suite agenda: the days from `from` to `to` (both required, inclusive) in the zone `tz`, and
+ * `scope`, of which only `all` means anything.
+ */
 export const suiteAgendaQuery = z
-  .object({ from: isoDate, to: isoDate, tz: timeZone.optional() })
+  .object({ from: isoDate, to: isoDate, tz: timeZone.optional(), scope: z.unknown().optional() })
   .refine((q) => q.to >= q.from, { message: 'Must not be before from', path: ['to'] })
   .refine((q) => daysBetween(q.from, q.to) < MAX_AGENDA_DAYS, { message: `At most ${MAX_AGENDA_DAYS} days`, path: ['to'] });
 
@@ -61,6 +64,22 @@ export const suiteNotificationsQuery = z.object({ since: rfc3339.optional() });
 
 /** Query of the JSP-IT Business Suite demo data: the time zone that defines "today" for the demo dates. */
 export const suiteDemoQuery = z.object({ tz: timeZone.optional() });
+
+/** The most links that PUT /api/suite/demo/links takes. */
+const MAX_DEMO_LINKS = 100;
+
+/** Body of PUT /api/suite/demo/links: absolute http(s) addresses of the other apps' example records by key. */
+export const suiteDemoLinksBody = z.object({
+  links: z
+    .record(
+      z.string(),
+      z
+        .string()
+        .max(2000)
+        .refine((v) => /^https?:\/\/[^\s\u0000-\u001F\u007F]+$/i.test(v) && URL.canParse(v), 'Expected an absolute http or https address'),
+    )
+    .refine((links) => Object.keys(links).length <= MAX_DEMO_LINKS, `At most ${MAX_DEMO_LINKS} links`),
+});
 
 /** Sending an action item as a task: the app (its id in the targets answer) and the target there. */
 export const suiteTaskBody = z.object({
@@ -113,6 +132,8 @@ export const setupBody = z.object({
   password,
   organizationName: text(160).default(''),
   locale: locale.default('en'),
+  /** The code from the server's log, when there are accounts already (isolated mode). */
+  code: z.string().max(100).default(''),
 });
 
 export const loginBody = z.object({

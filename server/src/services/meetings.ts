@@ -200,6 +200,8 @@ export interface SuiteMeetingRow {
   startTime: string | null;
   endTime: string | null;
   location: string;
+  /** 1 when the user takes part. */
+  mine: number;
 }
 
 /** An action item of the JSP-IT Business Suite feed and agenda. */
@@ -210,11 +212,16 @@ export interface SuiteActionRow {
   meetingTitle: string;
   dueDate: string | null;
   completedAt: string | null;
+  assigneeUserId: number | null;
+  assigneeName: string;
 }
 
+/** An action item in the notifications, which are only about the user's own ones. */
+type NotificationActionRow = Omit<SuiteActionRow, 'assigneeUserId' | 'assigneeName'>;
+
 const SUITE_ACTION_SELECT = `SELECT a.id, a.title, a.meeting_id AS meetingId, m.title AS meetingTitle, a.due_date AS dueDate,
-    a.completed_at AS completedAt
-  FROM action_items a JOIN meetings m ON m.id = a.meeting_id`;
+    a.completed_at AS completedAt, a.assignee_user_id AS assigneeUserId, COALESCE(NULLIF(a.assignee_name, ''), u.name, '') AS assigneeName
+  FROM action_items a JOIN meetings m ON m.id = a.meeting_id LEFT JOIN users u ON u.id = a.assignee_user_id`;
 
 /** The user (parameters: user id, email) takes part in meeting `m`: a participant linked to them or with their email. */
 const TAKES_PART = `EXISTS (SELECT 1 FROM participants p WHERE p.meeting_id = m.id
@@ -916,26 +923,32 @@ export class MeetingService {
    * - meetings dated `fromDate` to `toDate` that the user takes part in (a participant linked to the user or with the
    *   user's email address), neither archived nor cancelled;
    * - the user's action items that are not done and are due from `dueFrom` to `dueTo`.
+   *
+   * With `all` also the planned meetings and the action items of others, by the same rules as `suiteCounts`.
    */
   suiteAgenda(
     user: { id: number; email: string },
     range: { fromDate: string; toDate: string; dueFrom: string; dueTo: string },
     limit: number,
+    all: boolean,
   ): { meetings: SuiteMeetingRow[]; due: SuiteActionRow[] } {
+    const everyone = all ? 1 : 0;
     const meetings = this.db
       .prepare(
-        `SELECT m.id, m.title, m.meeting_date AS meetingDate, m.start_time AS startTime, m.end_time AS endTime, m.location
+        `SELECT m.id, m.title, m.meeting_date AS meetingDate, m.start_time AS startTime, m.end_time AS endTime, m.location,
+                ${TAKES_PART} AS mine
            FROM meetings m
-          WHERE m.archived_at IS NULL AND m.status <> 'cancelled' AND m.meeting_date BETWEEN ? AND ? AND ${TAKES_PART}
+          WHERE m.archived_at IS NULL AND m.status <> 'cancelled' AND m.meeting_date BETWEEN ? AND ?
+            AND (mine OR (? AND m.status = 'planned'))
           ORDER BY m.meeting_date, m.start_time, m.id LIMIT ?`,
       )
-      .all(range.fromDate, range.toDate, user.id, user.email, limit) as unknown as SuiteMeetingRow[];
+      .all(user.id, user.email, range.fromDate, range.toDate, everyone, limit) as unknown as SuiteMeetingRow[];
     const due = this.db
       .prepare(
-        `${SUITE_ACTION_SELECT} WHERE a.status <> 'done' AND a.due_date BETWEEN ? AND ? AND a.assignee_user_id = ?
+        `${SUITE_ACTION_SELECT} WHERE a.status <> 'done' AND a.due_date BETWEEN ? AND ? AND (? OR a.assignee_user_id = ?)
           ORDER BY a.due_date, a.id LIMIT ?`,
       )
-      .all(range.dueFrom, range.dueTo, user.id, limit) as unknown as SuiteActionRow[];
+      .all(range.dueFrom, range.dueTo, everyone, user.id, limit) as unknown as SuiteActionRow[];
     return { meetings, due };
   }
 
@@ -965,7 +978,7 @@ export class MeetingService {
     userId: number,
     range: { dueFrom: string; dueTo: string; doneFrom: string; doneTo: string },
     limit: number,
-  ): { due: (SuiteActionRow & { createdAt: string })[]; sentDone: (SuiteActionRow & { app: string; appName: string; doneAt: string })[] } {
+  ): { due: (NotificationActionRow & { createdAt: string })[]; sentDone: (NotificationActionRow & { app: string; appName: string; doneAt: string })[] } {
     const due = this.db
       .prepare(
         `SELECT a.id, a.title, a.meeting_id AS meetingId, m.title AS meetingTitle, a.due_date AS dueDate, a.completed_at AS completedAt,
@@ -974,7 +987,7 @@ export class MeetingService {
           WHERE a.status <> 'done' AND a.due_date BETWEEN ? AND ? AND a.assignee_user_id = ?
           ORDER BY a.due_date DESC, a.id DESC LIMIT ?`,
       )
-      .all(range.dueFrom, range.dueTo, userId, limit) as unknown as (SuiteActionRow & { createdAt: string })[];
+      .all(range.dueFrom, range.dueTo, userId, limit) as unknown as (NotificationActionRow & { createdAt: string })[];
     const sentDone = this.db
       .prepare(
         `SELECT a.id, a.title, a.meeting_id AS meetingId, m.title AS meetingTitle, a.due_date AS dueDate, a.completed_at AS completedAt,
@@ -986,7 +999,7 @@ export class MeetingService {
             AND (a.assignee_user_id IS NULL OR a.assignee_user_id <> ?)
           ORDER BY t.task_done_at DESC, a.id DESC LIMIT ?`,
       )
-      .all(userId, range.doneFrom, range.doneTo, userId, limit) as unknown as (SuiteActionRow & { app: string; appName: string; doneAt: string })[];
+      .all(userId, range.doneFrom, range.doneTo, userId, limit) as unknown as (NotificationActionRow & { app: string; appName: string; doneAt: string })[];
     return { due, sentDone: sentDone.map((t) => ({ ...t, appName: appName(t.app, t.appName) })) };
   }
 
