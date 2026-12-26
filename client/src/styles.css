@@ -164,10 +164,10 @@ a:hover {
   color: var(--primary);
   padding: 10px 16px;
   border-radius: var(--radius-sm);
-  box-shadow: var(--shadow-lg);
 }
 .skip-link:focus {
   top: 12px;
+  box-shadow: var(--shadow-lg);
 }
 
 .muted {
@@ -851,7 +851,7 @@ fieldset:disabled textarea {
 }
 .form-grid__pair {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: repeat(auto-fit, minmax(min(130px, 100%), 1fr));
   gap: 12px;
 }
 @media (max-width: 640px) {

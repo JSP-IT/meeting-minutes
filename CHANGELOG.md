@@ -31,6 +31,8 @@ All notable changes to this project are documented in this file. The format is b
   overdue and not only as due. Calendar subscriptions have the same items as before.
 - On small screens the ends of the rows on the *Users* and *Meetings* pages, such as the buttons, could be outside the
   screen, and the page could scroll sideways. Everything now fits, or the table scrolls by itself.
+- On the narrowest phones the date and the time of a new meeting were on top of each other.
+- A grey smudge in the top left corner is gone: it was the shadow of the hidden link that skips to the content.
 
 ## [0.10.3] - 2026-12-26
 
