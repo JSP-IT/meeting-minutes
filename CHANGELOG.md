@@ -6,6 +6,8 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+## [0.10.3] - 2026-12-26
+
 ### Changed
 
 - The example data that JSP-IT Business Suite adds is now that of the example company the suite's apps share: the
@@ -249,7 +251,8 @@ First release.
 - Unit, integration and component tests; GitHub Actions CI with lint, type check, tests, build, license check,
   dependency audit and Docker smoke test; tag-triggered release workflow.
 
-[Unreleased]: https://github.com/JSP-IT/meeting-minutes/compare/v0.10.2...HEAD
+[Unreleased]: https://github.com/JSP-IT/meeting-minutes/compare/v0.10.3...HEAD
+[0.10.3]: https://github.com/JSP-IT/meeting-minutes/compare/v0.10.2...v0.10.3
 [0.10.2]: https://github.com/JSP-IT/meeting-minutes/compare/v0.10.1...v0.10.2
 [0.10.1]: https://github.com/JSP-IT/meeting-minutes/compare/v0.10.0...v0.10.1
 [0.10.0]: https://github.com/JSP-IT/meeting-minutes/compare/v0.9.0...v0.10.0
