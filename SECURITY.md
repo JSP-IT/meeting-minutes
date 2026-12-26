@@ -44,6 +44,10 @@ service through a single request.
   suite bar's notification panel link is used only under `SUITE_URL`. Agenda topics taken from other apps keep a
   link only when it is under that app's own address; titles and links are always taken from the app's answer on
   the server, never from the browser.
+- **Isolated mode (`ISOLATED_MODE=true`):** every connection to another server goes through one function
+  (`server/src/outbound.ts`), which then refuses before anything is opened; the linter keeps other code from connecting.
+  Single sign-on and the suite endpoints are off. When no administrator has a password, the setup page opens again for one,
+  only with a code from the server's log that changes at every start; wrong codes are rate-limited per IP.
 - **Rate limits:** starting single sign-on and its callback, each suite endpoint and the suite bar's routes are
   rate-limited per client address (429 with `Retry-After`).
 - **Sessions:** 256-bit random tokens in an `HttpOnly`, `SameSite=Strict` cookie (`Secure` when
@@ -58,7 +62,8 @@ service through a single request.
   lengths, real calendar dates, times, ids, no control characters). SQL uses bound parameters only.
 - **Output:** React escapes all text; the Markdown export escapes Markdown and HTML syntax in user text. A strict
   Content-Security-Policy forbids inline scripts and styles, framing and third-party resources.
-- **Storage:** the SQLite file is created with `0600` permissions. Nothing is sent to external services.
+- **Storage:** the SQLite file is created with `0600` permissions. The only outgoing calls are to the configured single
+  sign-on provider, suite dashboard and suite apps.
 
 ## Deployment recommendations
 
