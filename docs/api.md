@@ -18,8 +18,8 @@ everything editors can.
 | Method | Path | Role | Description |
 |---|---|---|---|
 | GET | `/api/health` | – | `{"status":"ok"}` |
-| GET | `/api/auth/status` | – | `{ setupRequired, user, organizationName, localLogin, sso, suiteUrl, suiteTasks, suiteBooking, suiteAgenda, suiteBar, canChangePassword }`. `suiteTasks` is `true` when action items can be sent as tasks to other apps (see [Action items as tasks](#action-items-as-tasks-in-other-apps)), `suiteBooking` when meeting rooms can be booked from Office Booking (see [Meeting rooms](#meeting-rooms-from-office-booking)), `suiteAgenda` when agenda topics can be taken from other apps (see [Agenda topics](#agenda-topics-from-other-apps)), `suiteBar` when the suite bar may be shown (see [Suite bar](#suite-bar)). `sso` is `{ providerName }` when single sign-on is on, otherwise `null`. With single sign-on only (`AUTH_LOCAL_LOGIN=false`) also `ssoAuto` and `signedOut`: `ssoAuto` is `true` when nobody is signed in and the sign-in page should go straight to `/auth/oidc/login`; the response then sets the 60-second cookie `mm_sso_auto`, and while it lasts `ssoAuto` is `false` (loop guard). `signedOut` is `true` after sign-out (cookie `mm_signed_out`, 10 minutes, cleared at the next signed-in status), and then `ssoAuto` is `false`. |
-| POST | `/api/auth/setup` | – | First administrator: `{ name, email, password, organizationName?, locale? }`. Only while no users exist. `404` with `AUTH_LOCAL_LOGIN=false`. |
+| GET | `/api/auth/status` | – | `{ setupRequired, user, organizationName, localLogin, sso, suiteUrl, suiteTasks, suiteBooking, suiteAgenda, suiteBar, canChangePassword }`. `suiteTasks` is `true` when action items can be sent as tasks to other apps (see [Action items as tasks](#action-items-as-tasks-in-other-apps)), `suiteBooking` when meeting rooms can be booked from Office Booking (see [Meeting rooms](#meeting-rooms-from-office-booking)), `suiteAgenda` when agenda topics can be taken from other apps (see [Agenda topics](#agenda-topics-from-other-apps)), `suiteBar` when the suite bar may be shown (see [Suite bar](#suite-bar)). `sso` is `{ providerName }` when single sign-on is on, otherwise `null`. With single sign-on only (`AUTH_LOCAL_LOGIN=false`) also `ssoAuto` and `signedOut`: `ssoAuto` is `true` when nobody is signed in and the sign-in page should go straight to `/auth/oidc/login`; the response then sets the 60-second cookie `mm_sso_auto`, and while it lasts `ssoAuto` is `false` (loop guard). `signedOut` is `true` after sign-out (cookie `mm_signed_out`, 10 minutes, cleared at the next signed-in status), and then `ssoAuto` is `false`. `setupCode` is `true` when setup asks for a code from the server's log, and `isolated` is `true` for administrators in isolated mode; otherwise they are left out. |
+| POST | `/api/auth/setup` | – | First administrator: `{ name, email, password, organizationName?, locale? }`. Only while no users exist. `404` with `AUTH_LOCAL_LOGIN=false`. In isolated mode, when there are users but no administrator has a password, it needs `code` from the server's log (`400` with `wrong_setup_code` otherwise); if the email address is an existing user's, that user gets the password. |
 | POST | `/api/auth/login` | – | `{ email, password }`. Sets the session cookie. `401` on bad credentials, `429` when rate-limited. `404` with `AUTH_LOCAL_LOGIN=false`. |
 | POST | `/api/auth/logout` | – | Ends the session. For a single sign-on session the response has `logoutUrl`, the provider's sign-out address, where the client goes next. With single sign-on only it sets the `mm_signed_out` cookie, so the sign-in page shows a notice instead of going to the provider again. |
 | GET | `/api/me` | V | Current user. |
@@ -193,8 +193,8 @@ Both routes are rate-limited (600 requests a minute per client address and route
 ## JSP-IT Business Suite demo data
 
 The suite's administrators can fill the app with an example company's data and remove it again without touching
-real data. Authenticated like the summary; `GET` is open to every role, `POST` and `DELETE` need the `admin` role
-in the token (`403` otherwise). All three answer with the state after the request:
+real data. Authenticated like the summary; `GET` is open to every role, the others need the `admin` role
+in the token (`403` otherwise). All of them answer with the state after the request:
 
 ```json
 { "contract": 1, "app": "meeting-minutes", "demo": { "present": true, "items": 187 } }
@@ -207,7 +207,14 @@ participants, agenda, decisions and action items, and a filled-in organization n
 |---|---|---|---|
 | GET | `/api/suite/demo` | V | Whether demo data is there. |
 | POST | `/api/suite/demo?tz=<IANA zone>` | A | Adds the demo data, replacing any that is there, in the language of `Accept-Language`. Dates are relative to today in `tz` (default: the server's time zone); an invalid `tz` gives `400`. |
+| PUT | `/api/suite/demo/links` | A | Gives the demo data links to the demo records of other apps: `{ "links": { "contract-maintenance": "https://contracts.example.com/contracts/12" } }`. |
 | DELETE | `/api/suite/demo` | A | Removes every demo row and nothing else. |
+
+Only the suite knows the other apps' addresses, so it sends the links after adding the demo data. This app knows the key
+`contract-maintenance`, the agenda topic from Contract Reminder, and ignores others. Only demo rows change, and
+repeating the request is harmless. A body of another shape, more than 100 links, or an address that is not an absolute
+`http` or `https` address of at most 2000 characters gives `400`. A topic keeps an address of at most 500 characters; a
+longer one is not used.
 
 The demo is "Example Ltd" (in Finnish "Esimerkki Oy"): five disabled demo users with `@demo.invalid` addresses, three
 meeting templates, 16 meetings from three months ago to two months ahead (held ones with minutes, decisions and

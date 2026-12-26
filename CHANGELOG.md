@@ -9,9 +9,12 @@ All notable changes to this project are documented in this file. The format is b
 ### Added
 
 - **Isolated mode** (`ISOLATED_MODE=true`) for an installation without internet or one that is kept apart from every
-  other system: the app makes no connections to other servers, whatever the other settings say. Single sign-on and the suite features (also tasks in other apps, room bookings and agenda topics from other apps) are off,
-  people sign in with passwords, and administrators see a badge on every page and a notice under *Settings*. When
-  everyone has used single sign-on, the setup page gives an administrator a password with a code from the server's log.
+  other system: the app makes no connections to other servers, whatever the other settings say. Single sign-on and the
+  suite features (also tasks in other apps, room bookings and agenda topics from other apps) are off, people sign in
+  with passwords, and administrators see a badge on every page and a notice under *Settings*. When everyone has used
+  single sign-on, the setup page gives an administrator a password with a code from the server's log.
+- In the example data that JSP-IT Business Suite adds, the agenda topic from Contract Reminder can link to the example
+  contract there. The suite gives the address.
 
 ## [0.10.3] - 2026-12-26
 

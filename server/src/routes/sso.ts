@@ -10,13 +10,13 @@ import { createSession, SESSION_COOKIE, type SessionUser } from '../auth/session
 import { pickLang, SSO_ERROR_CSS, ssoErrorPage, type SsoError } from '../auth/sso-messages.ts';
 import type { Lang } from '../export/labels.ts';
 import { serverTimeZone } from '../services/dates.ts';
-import { addDemo, demoState, removeDemo } from '../services/suite-demo.ts';
+import { addDemo, demoState, removeDemo, setDemoLinks } from '../services/suite-demo.ts';
 import { exportDocument, IMPORT_BODY_LIMIT, ImportRefused, importDocument, importStatus } from '../services/suite-export.ts';
 import { suiteAgendaItems, suiteFeedItems } from '../services/suite-feed.ts';
 import { APP_ID, APP_NAME, suiteSummaryItems } from '../services/suite-summary.ts';
 import { NOTIFICATION_DAYS, notificationKinds, suiteNotifications } from '../services/suite-notifications.ts';
 import { SIGN_IN_LIMIT, SUITE_LIMIT } from '../route-limits.ts';
-import { suiteAgendaQuery, suiteDemoQuery, suiteFeedQuery, suiteNotificationsQuery } from '../validation.ts';
+import { suiteAgendaQuery, suiteDemoLinksBody, suiteDemoQuery, suiteFeedQuery, suiteNotificationsQuery } from '../validation.ts';
 
 /**
  * Holds the state of a pending sign-in in the browser. The provider's callback is a cross-site navigation, so this
@@ -234,6 +234,17 @@ export async function registerSsoRoutes(app: FastifyInstance, ctx: AppContext): 
     if (!person) return reply;
     const q = parse(suiteDemoQuery, req.query);
     addDemo(ctx.db, person.user, person.lang, q.tz ?? serverTimeZone(), ctx.now());
+    return demoAnswer();
+  });
+
+  /**
+   * Links from the demo data to the demo records of the other apps (administrators): `{ links: { <key>: <address> } }`.
+   * Keys that this app does not know are ignored.
+   */
+  app.put('/api/suite/demo/links', suite, async (req, reply) => {
+    const person = await suiteAdmin(req, reply);
+    if (!person) return reply;
+    setDemoLinks(ctx.db, parse(suiteDemoLinksBody, req.body).links);
     return demoAnswer();
   });
 

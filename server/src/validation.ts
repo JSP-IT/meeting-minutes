@@ -62,6 +62,22 @@ export const suiteNotificationsQuery = z.object({ since: rfc3339.optional() });
 /** Query of the JSP-IT Business Suite demo data: the time zone that defines "today" for the demo dates. */
 export const suiteDemoQuery = z.object({ tz: timeZone.optional() });
 
+/** The most links that PUT /api/suite/demo/links takes. */
+const MAX_DEMO_LINKS = 100;
+
+/** Body of PUT /api/suite/demo/links: absolute http(s) addresses of the other apps' example records by key. */
+export const suiteDemoLinksBody = z.object({
+  links: z
+    .record(
+      z.string(),
+      z
+        .string()
+        .max(2000)
+        .refine((v) => /^https?:\/\/[^\s\u0000-\u001F\u007F]+$/i.test(v) && URL.canParse(v), 'Expected an absolute http or https address'),
+    )
+    .refine((links) => Object.keys(links).length <= MAX_DEMO_LINKS, `At most ${MAX_DEMO_LINKS} links`),
+});
+
 /** Sending an action item as a task: the app (its id in the targets answer) and the target there. */
 export const suiteTaskBody = z.object({
   app: z.string().regex(/^[a-z0-9-]{1,40}$/, 'Invalid app'),
