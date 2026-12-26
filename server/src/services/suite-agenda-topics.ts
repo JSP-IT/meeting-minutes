@@ -11,7 +11,8 @@ import type { Lang } from '../export/labels.ts';
 import { MAX_AGENDA_DAYS } from '../validation.ts';
 import { addDays, daysBetween, formatInZone, serverTimeZone } from './dates.ts';
 import type { MeetingDetail, MeetingService } from './meetings.ts';
-import { appName, isHttpUrl, nameForUrl, SUITE_HOSTS, type CallState, type SuiteCalls } from './suite-calls.ts';
+import { suiteAppName } from './suite-apps.ts';
+import { isHttpUrl, nameForUrl, SUITE_HOSTS, type CallState, type SuiteCalls } from './suite-calls.ts';
 import { APP_ID, type Tone } from './suite-summary.ts';
 
 /** The picker shows the other apps' items up to this many days after the meeting. */
@@ -187,9 +188,9 @@ export class SuiteAgendaTopics {
     return agendaRange(this.meetings.get(meetingId).meetingDate, this.today());
   }
 
-  private nameOf(base: string): string {
+  private nameOf(base: string, lang: Lang): string {
     const app = this.appOf.get(base);
-    return app ? appName(app) : nameForUrl(base);
+    return app ? suiteAppName(app, lang) : nameForUrl(base, lang);
   }
 
   /** One app's agenda for the range; `source` null for this app's own agenda, which is left out. */
@@ -204,7 +205,7 @@ export class SuiteAgendaTopics {
     const query = new URLSearchParams({ from: range.from, to: range.to, tz });
     const res = await this.calls.call(`${base}/api/suite/agenda?${query.toString()}`, { method: 'GET', accessToken, lang }, log);
     if (res.state === 'sign_in') return { signIn: true, source: null };
-    const fallback = { app: null, name: this.nameOf(base), items: [] };
+    const fallback = { app: null, name: this.nameOf(base, lang), items: [] };
     if (res.state !== 'ok') return { source: { ...fallback, state: res.state } };
     const parsed = readAgenda(res.body, range, tz, (app, url) => itemLink(url, appOrigins(base, app, this.publicUrl)));
     if (!parsed) {
@@ -214,7 +215,7 @@ export class SuiteAgendaTopics {
     // This app's own meetings and action items are its own: they are not topics from another app.
     if (parsed.app === APP_ID) return { source: null };
     this.appOf.set(base, parsed.app);
-    return { source: { app: parsed.app, name: appName(parsed.app), state: 'ok', items: parsed.items.map((i) => ({ ...i, added: false })) } };
+    return { source: { app: parsed.app, name: suiteAppName(parsed.app, lang), state: 'ok', items: parsed.items.map((i) => ({ ...i, added: false })) } };
   }
 
   /**

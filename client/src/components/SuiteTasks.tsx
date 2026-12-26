@@ -5,6 +5,7 @@ import { useLocation } from 'react-router';
 import { CheckCircle2, Circle, ExternalLink, Send, X, XCircle } from 'lucide-react';
 import { api } from '../api/client.ts';
 import type { ActionItem, SendTaskResult, SendTaskState, SentTask, TaskStatusRefresh, TaskTargets } from '../api/types.ts';
+import { suiteAppName } from '../i18n/app-names.ts';
 import { useI18n, type MessageKey } from '../i18n/index.tsx';
 import { ErrorNotice, Loading, Notice } from './ui.tsx';
 
@@ -44,12 +45,12 @@ function TaskStatusBadge({ task }: { task: SentTask }) {
 
 /** "Sent to <app>" lines of an action item, each linking to the task in its app, with the task's status there. */
 export function SentTasks({ tasks }: { tasks: SentTask[] | undefined }) {
-  const { t, formatDate } = useI18n();
+  const { t, locale, formatDate } = useI18n();
   if (!tasks?.length) return null;
   return (
     <ul className="sent-tasks">
       {tasks.map((s) => {
-        const label = t('suiteTask.sent', { app: s.appName });
+        const label = t('suiteTask.sent', { app: suiteAppName(s.app, locale, s.appName) });
         return (
           <li key={s.app}>
             <Send size={14} aria-hidden="true" />
@@ -111,7 +112,7 @@ const FAILURES: Record<Exclude<SendTaskState, 'ok' | 'sign_in'>, MessageKey> = {
 
 /** The dialog that loads the targets of every app, lets the person pick one and sends the action item there. */
 export function SendTaskDialog({ action, onClose, onSent }: { action: ActionItem; onClose: () => void; onSent: (r: SendTaskResult) => void }) {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const titleId = useId();
   const signInUrl = useSignInUrl();
   const dialog = useRef<HTMLDivElement>(null);
@@ -144,7 +145,7 @@ export function SendTaskDialog({ action, onClose, onSent }: { action: ActionItem
   const usable = sources.filter((s) => s.state === 'ok' && s.app && s.targets.length > 0);
   const unavailable = sources.filter((s) => s.state === 'unavailable');
   const [app, target] = choice ? (choice.split('/') as [string, string]) : ['', ''];
-  const appName = sources.find((s) => s.app === app)?.name ?? app;
+  const appName = suiteAppName(app, locale, sources.find((s) => s.app === app)?.name);
   const sentTo = new Set((action.sentTasks ?? []).map((s) => s.app));
 
   const send = async () => {
@@ -219,7 +220,7 @@ export function SendTaskDialog({ action, onClose, onSent }: { action: ActionItem
         {targets && !targets.signIn && usable.length === 0 && unavailable.length === 0 && <p>{t('suiteTask.none')}</p>}
         {usable.map((s) => (
           <fieldset key={s.app} className="task-targets">
-            <legend>{s.name}</legend>
+            <legend>{suiteAppName(s.app!, locale, s.name)}</legend>
             {sentTo.has(s.app!) && <p className="field__hint">{t('suiteTask.alreadySent')}</p>}
             {s.targets.map((target) => {
               const value = `${s.app}/${target.id}`;

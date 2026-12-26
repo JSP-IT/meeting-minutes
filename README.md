@@ -9,7 +9,8 @@
 A lightweight, self-hosted application for **meeting minutes, decisions and action items**, built for small and
 medium-sized businesses. Plan a meeting from a template, write the minutes during the meeting, record decisions,
 assign action items with deadlines, follow them through to completion and export clean minutes as **PDF** or
-**Markdown**. The interface is available in **Finnish and English**, in light and dark themes.
+**Markdown**. The interface is available in **Finnish and English**, in light and dark themes. In Finnish the app is
+called *Kokousmuistio*.
 
 Everything runs on your own server with a single SQLite file. No external AI services, paid APIs or telemetry.
 
@@ -325,9 +326,9 @@ All settings are environment variables; see [.env.example](.env.example).
 | `OIDC_ISSUER` | – | Single sign-on provider, for example `https://auth.example.com/realms/jsp-suite`. Turns single sign-on on; needs `PUBLIC_URL`. See [Single sign-on](#single-sign-on-and-jsp-it-business-suite). |
 | `OIDC_CLIENT_ID` | `meeting-minutes` | The app's client id at the provider. |
 | `OIDC_CLIENT_SECRET` | – | The client secret (or `OIDC_CLIENT_SECRET_FILE`, a file that holds it). |
-| `OIDC_PROVIDER_NAME` | – | Name on the sign-in button, for example `JSP-IT Business Suite`. |
+| `OIDC_PROVIDER_NAME` | – | Name on the sign-in button, for example `Business Suite`. |
 | `AUTH_LOCAL_LOGIN` | `true` | `false` turns off password sign-in, the first-run setup page and user and password management when single sign-on is on. |
-| `SUITE_URL` | – | Address of the JSP-IT Business Suite dashboard. The link back to it is first in the sidebar, or in the top bar on small screens. With single sign-on it also turns on the [suite bar](#notifications-and-messages-in-the-suite) (the bell and the administrators' messages). |
+| `SUITE_URL` | – | Address of the JSP-IT Business Suite dashboard. The link back to it is first in the sidebar, or in the top bar on small screens (on phones on a row of its own). With single sign-on it also turns on the [suite bar](#notifications-and-messages-in-the-suite) (the bell and the administrators' messages). |
 | `SUITE_INTERNAL_URL` | `SUITE_URL` | The dashboard's address for calls from this server (the suite bar), for example `http://portal:8080` inside the suite's network. |
 | `SUITE_TASK_URLS` | – | Internal base URLs of the JSP-IT Business Suite apps that take action items as tasks, comma separated, for example `http://business-checklists:3000,http://employee-onboarding:8000`. Needs single sign-on; empty hides the feature. See [Action items as tasks](#action-items-as-tasks-in-other-apps). |
 | `SUITE_BOOKING_URL` | – | Internal base URL of Office Booking, for example `http://office-booking:8080`, to book meeting rooms for meetings. Needs single sign-on; empty hides the feature. See [Meeting rooms from Office Booking](#meeting-rooms-from-office-booking). |
@@ -439,6 +440,10 @@ banners at the top of the page, each with **Dismiss**. A dismissed message is go
   again every five minutes while it is visible; the server keeps the dashboard's answer for a minute per session and
   waits at most 3 seconds for it. Dismissing (`POST /api/suite-bar/messages/<id>/dismiss`, with the CSRF header) is
   forwarded the same way.
+- **One language in the whole suite.** The app follows the language chosen on the dashboard or in any app: the
+  dashboard's links open it in that language (`/auth/oidc/login?lang=fi` or `en`), and the bar's answer turns an open
+  page, texts in place. It is saved as the person's language. When the person uses this app's own switch, this server
+  tells the dashboard (`PUT /api/suite-bar/language`, at most 3 seconds; a failure does not stop the switch).
 - **Nothing breaks.** Without `SUITE_URL` or single sign-on, for a password session or one from before version
   0.8.0, when the token cannot be refreshed, and when the dashboard is down, slow or answers something unexpected,
   the page shows only the link back to the dashboard, as before; it never asks the person to sign in for the bar.

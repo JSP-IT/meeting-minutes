@@ -6,6 +6,7 @@ import type { Db } from '../db/database.ts';
 import { OidcUnavailableError, type OidcClient } from '../auth/oidc.ts';
 import { sessionProviderTokens, setSessionProviderTokens } from '../auth/sessions.ts';
 import type { Lang } from '../export/labels.ts';
+import { SUITE_APP_NAMES, suiteAppName } from './suite-apps.ts';
 
 /**
  * How another app answered: `ok`; `sign_in` when the person must sign in again (no token, refresh failed or 401);
@@ -46,27 +47,6 @@ interface Logger {
 }
 
 /**
- * The JSP-IT apps by id. The suite names its apps by these English product names in every language, so they are used
- * for every app of the suite, whatever name the app itself answers with.
- */
-export const SUITE_APP_NAMES: Record<string, string> = {
-  'business-checklists': 'Business Checklists',
-  'meeting-minutes': 'Meeting Minutes',
-  'office-booking': 'Office Booking',
-  'contract-reminder': 'Contract Reminder',
-  'document-expiry-tracker': 'Document Expiry Tracker',
-  'employee-onboarding': 'Employee Onboarding',
-  'quotation-calculator': 'Quotation Calculator',
-  'price-list-builder': 'Price List Builder',
-  'business-calendar': 'Business Calendar',
-  'equipment-checkout': 'Equipment Checkout',
-  'handover-log': 'Handover Log',
-  'cashflow-planner': 'Cashflow Planner',
-  'staff-manager': 'JSP-StaffManager',
-  timesheet: 'JSP-Timesheet',
-};
-
-/**
  * The host name of each app in the suite (integration contract, "Host names"): `contracts.SUITE_DOMAIN` in the browser,
  * and `contracts` inside the Compose network.
  */
@@ -87,22 +67,16 @@ export const SUITE_HOSTS: Record<string, string> = {
   timesheet: 'timesheet',
 };
 
-/** The name shown for an app id: the JSP-IT app's name, else the id itself. */
-/** The product name of a suite app, else the name it gave (`fallback`), else its id. */
-export function appName(app: string, fallback?: string): string {
-  return SUITE_APP_NAMES[app] ?? (fallback || app);
-}
-
 /**
  * A name for a configured app before (or without) its answer: the JSP-IT app its host name names (the app's id, or its
  * host name in the suite such as `contracts`), else the host.
  */
-export function nameForUrl(baseUrl: string): string {
+export function nameForUrl(baseUrl: string, lang: Lang): string {
   const host = new URL(baseUrl).hostname;
   const id =
     Object.keys(SUITE_APP_NAMES).find((k) => host === k || host.startsWith(`${k}.`) || host.startsWith(`${k}-`)) ??
     Object.keys(SUITE_HOSTS).find((k) => host === SUITE_HOSTS[k] || host.startsWith(`${SUITE_HOSTS[k]}.`));
-  return id ? SUITE_APP_NAMES[id]! : host;
+  return id ? suiteAppName(id, lang) : host;
 }
 
 /** True for an absolute http(s) URL; other values from other apps are never linked or followed. */

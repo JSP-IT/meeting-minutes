@@ -1,5 +1,6 @@
 import PDFDocument from 'pdfkit';
 import type { MeetingDetail } from '../services/meetings.ts';
+import { APP_NAMES } from '../services/suite-summary.ts';
 import { formatDate, formatTimeRange, labels, type Lang } from './labels.ts';
 
 const COLORS = {
@@ -25,7 +26,7 @@ export function meetingToPdf(m: MeetingDetail, lang: Lang, organizationName: str
     size: 'A4',
     margins: { top: MARGIN, bottom: MARGIN + 18, left: MARGIN, right: MARGIN },
     bufferPages: true,
-    info: { Title: `${L.minutes}: ${safe(m.title)}`, Author: safe(organizationName) || 'Meeting Minutes', Creator: 'Meeting Minutes' },
+    info: { Title: `${L.minutes}: ${safe(m.title)}`, Author: safe(organizationName) || APP_NAMES[lang], Creator: APP_NAMES[lang] },
     lang: lang === 'fi' ? 'fi-FI' : 'en-GB',
   });
   const chunks: Buffer[] = [];

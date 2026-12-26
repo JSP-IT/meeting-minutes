@@ -862,7 +862,8 @@ export function MeetingPage() {
   const navigate = useNavigate();
   const [params, setParams] = useSearchParams();
   const tab = (TABS.some((x) => x.key === params.get('tab')) ? params.get('tab') : 'details') as TabKey;
-  const [exportLang, setExportLang] = useState<Locale>(locale);
+  const [chosenExportLang, setExportLang] = useState<Locale | null>(null);
+  const exportLang = chosenExportLang ?? locale;
   const [dirty, setDirty] = useState<Record<TabKey, boolean>>({ details: false, agenda: false, participants: false, decisions: false, actions: false });
   const [notice, setNotice] = useState('');
   const [actionError, setActionError] = useState<unknown>(null);

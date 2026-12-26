@@ -5,7 +5,8 @@
 import type { Db } from '../db/database.ts';
 import { formatDate, type Lang } from '../export/labels.ts';
 import type { ActionItem, MeetingService } from './meetings.ts';
-import { appName, isHttpUrl, nameForUrl, type CallState, type SuiteCalls } from './suite-calls.ts';
+import { suiteAppName } from './suite-apps.ts';
+import { isHttpUrl, nameForUrl, type CallState, type SuiteCalls } from './suite-calls.ts';
 import { APP_ID } from './suite-summary.ts';
 
 /** Ids of apps and of targets, as the contract defines them. */
@@ -57,11 +58,11 @@ export function shorten(text: string, max: number): string {
 }
 
 /** Reads a targets answer; null when its shape is wrong. Targets of a wrong shape are left out. */
-export function parseTargets(body: unknown): { app: string; name: string; targets: TaskTarget[] } | null {
+export function parseTargets(body: unknown, lang: Lang): { app: string; name: string; targets: TaskTarget[] } | null {
   if (!isRecord(body) || body.contract !== 1 || typeof body.app !== 'string' || !APP_ID_PATTERN.test(body.app)) return null;
   if (!Array.isArray(body.targets)) return null;
-  // A suite app is named by its English product name in every language, not by the (translated) name it answers with.
-  const name = appName(body.app, plainText(body.name, 100) || nameForUrl(`http://${body.app}`));
+  // A suite app has this app's own name for it in the person's language, whatever name it answers with.
+  const name = suiteAppName(body.app, lang, plainText(body.name, 100) ?? '');
   const targets: TaskTarget[] = [];
   const seen = new Set<string>();
   for (const t of body.targets.slice(0, MAX_TARGETS)) {
@@ -157,10 +158,10 @@ export class SuiteTasks {
     const answers = await Promise.all(
       this.urls.map(async (base): Promise<TaskSource & { signIn?: true }> => {
         const res = await this.calls.call(`${base}/api/suite/tasks/targets`, { method: 'GET', accessToken, lang }, log);
-        const fallback = { app: null, name: nameForUrl(base), targets: [] };
+        const fallback = { app: null, name: nameForUrl(base, lang), targets: [] };
         if (res.state === 'sign_in') return { ...fallback, state: 'unavailable', signIn: true };
         if (res.state !== 'ok') return { ...fallback, state: res.state };
-        const parsed = parseTargets(res.body);
+        const parsed = parseTargets(res.body, lang);
         if (!parsed) {
           log?.warn({ url: base }, 'JSP-IT Business Suite app sent targets of the wrong shape');
           return { ...fallback, state: 'unavailable' };
@@ -234,7 +235,6 @@ export class SuiteTasks {
       log?.warn({ url: base }, 'JSP-IT Business Suite app sent a task answer of the wrong shape');
       return { state: 'unavailable' };
     }
-    const appName = this.names.get(app) ?? nameForUrl(`http://${app}`);
     // The same task again (a repeated key) keeps the time and person of the first sending; a new task there (the old
     // one was deleted) replaces the record. getAction answers 404 if the action item was deleted meanwhile.
     this.meetings.getAction(action.id);
@@ -251,8 +251,8 @@ export class SuiteTasks {
            status_checked_at = CASE WHEN task_id = excluded.task_id THEN status_checked_at ELSE NULL END,
            done_applied = CASE WHEN task_id = excluded.task_id THEN done_applied ELSE 0 END`,
       )
-      .run(action.id, app, appName, task.id, task.url, this.now().toISOString(), user.id);
-    return { state: 'ok', action: this.meetings.getAction(action.id), appName };
+      .run(action.id, app, suiteAppName(app, 'en', this.names.get(app)), task.id, task.url, this.now().toISOString(), user.id);
+    return { state: 'ok', action: this.meetings.getAction(action.id), appName: suiteAppName(app, lang, this.names.get(app)) };
   }
 
   /**

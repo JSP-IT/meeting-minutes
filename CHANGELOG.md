@@ -22,10 +22,16 @@ All notable changes to this project are documented in this file. The format is b
 
 ### Changed
 
-- The link back to JSP-IT Business Suite is always in the header. On a phone it was only in the menu.
+- In Finnish, this app and the others of JSP-IT Business Suite are called by their Finnish names everywhere, as here
+  *Kokousmuistio*. Earlier the names were partly in English.
+- JSP-StaffManager and JSP-Timesheet are now called Staff Manager and Timesheet in the lists of other apps.
+- The link back to JSP-IT Business Suite is always in the header and says **Business Suite**, also on a phone, where it was
+  only in the menu. The other texts of the app call the suite by the same name.
 
 ### Fixed
 
+- The app follows the language chosen in JSP-IT Business Suite. It opened in its own older language. The language you
+  choose here now also holds on the dashboard and in the other apps.
 - Today on the JSP-IT Business Suite dashboard gets the same overdue action items and the same coming meetings that this
   app counts. It had only your own, although the numbers beside it were everyone's. Overdue action items are now marked as
   overdue and not only as due. Calendar subscriptions have the same items as before.

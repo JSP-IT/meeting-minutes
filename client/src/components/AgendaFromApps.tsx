@@ -6,6 +6,7 @@ import { useLocation } from 'react-router';
 import { CalendarPlus, ExternalLink, Link2, X } from 'lucide-react';
 import { api } from '../api/client.ts';
 import type { AddTopicState, AddTopicsResult, AgendaSource, MeetingDetail, UpcomingItems } from '../api/types.ts';
+import { suiteAppName } from '../i18n/app-names.ts';
 import { useI18n, type MessageKey } from '../i18n/index.tsx';
 import { ErrorNotice, Loading, Notice } from './ui.tsx';
 import { isHttpUrl } from './SuiteTasks.tsx';
@@ -18,8 +19,8 @@ function useSignInUrl(): string {
 
 /** "From <app>" under a topic that came from another app, linking to the item there. */
 export function AgendaSourceLine({ source }: { source: AgendaSource }) {
-  const { t } = useI18n();
-  const label = t('agendaFrom.from', { app: source.appName || source.app });
+  const { t, locale } = useI18n();
+  const label = t('agendaFrom.from', { app: suiteAppName(source.app, locale, source.appName) });
   return (
     <p className="agenda-source">
       <Link2 size={14} aria-hidden="true" />
@@ -68,7 +69,7 @@ export function AgendaFromAppsDialog({
   onChanged: (m: MeetingDetail) => void;
   onDone: (message: string) => void;
 }) {
-  const { t, formatDate } = useI18n();
+  const { t, locale, formatDate } = useI18n();
   const titleId = useId();
   const signInUrl = useSignInUrl();
   const dialog = useRef<HTMLDivElement>(null);
@@ -134,7 +135,7 @@ export function AgendaFromAppsDialog({
         if (!key) continue;
         const pick = chosen.get(keyOf(r.app, r.id));
         const group = `${r.state} ${r.app}`;
-        const entry = failed.get(group) ?? { key, app: pick?.appName ?? r.app, titles: [] };
+        const entry = failed.get(group) ?? { key, app: suiteAppName(r.app, locale, pick?.appName), titles: [] };
         entry.titles.push(pick?.title ?? r.id);
         failed.set(group, entry);
       }
@@ -212,7 +213,7 @@ export function AgendaFromAppsDialog({
         {data && !data.signIn && usable.length === 0 && <p>{t('agendaFrom.none')}</p>}
         {usable.map((s) => (
           <fieldset key={s.app} className="task-targets">
-            <legend>{s.name}</legend>
+            <legend>{suiteAppName(s.app!, locale, s.name)}</legend>
             {s.items.map((i) => {
               const pick = { app: s.app!, id: i.id, appName: s.name, title: i.title };
               const key = keyOf(pick.app, pick.id);

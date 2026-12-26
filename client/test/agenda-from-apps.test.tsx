@@ -188,7 +188,7 @@ describe('agenda topics from other apps', () => {
     const unsafe = { ...notice, source: { ...notice.source, url: 'javascript:alert(1)' } };
     mockFetch(routes({ meeting: { ...meeting, agenda: [unsafe] }, user: { ...editor, locale: 'fi' } }));
     renderWithProviders(<AppRoutes />, { path: '/meetings/7?tab=agenda', locale: 'fi' });
-    expect(await screen.findByText('Lähde: Contract Reminder')).toBeInTheDocument();
+    expect(await screen.findByText('Lähde: Sopimusmuistuttaja')).toBeInTheDocument();
     expect(screen.queryByRole('link', { name: /Lähde/ })).not.toBeInTheDocument();
   });
 });
