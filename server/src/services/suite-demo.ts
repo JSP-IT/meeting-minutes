@@ -65,7 +65,7 @@ export function addDemo(db: Db, caller: SessionUser, lang: Lang, tz: string, now
   });
 }
 
-type PersonKey = 'me' | 'maija' | 'juha' | 'anna' | 'timo' | 'laura' | 'pekka';
+type PersonKey = 'me' | 'maija' | 'juha' | 'anna' | 'timo' | 'laura' | 'customer';
 type Attendance = 'invited' | 'present' | 'absent' | 'excused';
 type Status = 'planned' | 'held' | 'cancelled';
 type ActionStatus = 'open' | 'in_progress' | 'done';
@@ -131,7 +131,7 @@ interface DemoTemplate {
 }
 
 /** The people of the demo company. Names and addresses are fictitious; `.invalid` can never be a real address. */
-const PEOPLE: Record<Exclude<PersonKey, 'me' | 'pekka'>, { name: string; email: string; role: 'editor' | 'viewer'; title: [string, string] }> = {
+const PEOPLE: Record<Exclude<PersonKey, 'me' | 'customer'>, { name: string; email: string; role: 'editor' | 'viewer'; title: [string, string] }> = {
   maija: { name: 'Maija Virtanen', email: 'maija.virtanen@demo.invalid', role: 'editor', title: ['Talouspäällikkö', 'Finance manager'] },
   juha: { name: 'Juha Nieminen', email: 'juha.nieminen@demo.invalid', role: 'editor', title: ['Myyntipäällikkö', 'Sales manager'] },
   anna: { name: 'Anna Mäkinen', email: 'anna.makinen@demo.invalid', role: 'viewer', title: ['Asiakaspalvelupäällikkö', 'Customer service manager'] },
@@ -143,18 +143,18 @@ function content(lang: Lang): { organization: string; templates: DemoTemplate[];
   const t = (fi: string, en: string) => (lang === 'fi' ? fi : en);
   const chair = t('Puheenjohtaja', 'Chair');
   const secretary = t('Sihteeri', 'Secretary');
-  const customer = t('Esimerkkiasiakas Oy', 'Example Customer Ltd');
+  const customer = t('Asunto Oy Koivurinne', 'Koivurinne Housing Company');
   /** The Finnish genitive of the customer's name. */
-  const customerOf = 'Esimerkkiasiakas Oy:n';
-  const roomAalto = t('Neuvotteluhuone Aalto', 'Meeting room Aalto');
-  const roomKoivu = t('Neuvotteluhuone Koivu', 'Meeting room Koivu');
+  const customerOf = 'Asunto Oy Koivurinteen';
+  const roomSaimaa = t('Neuvotteluhuone Saimaa', 'Meeting room Saimaa');
+  const roomPaijanne = t('Neuvotteluhuone Päijänne', 'Meeting room Päijänne');
 
   const templates: DemoTemplate[] = [
     {
       name: t('Viikkopalaveri', 'Weekly team meeting'),
       description: t('Tiimin lyhyt viikoittainen tilannekatsaus.', 'Short weekly status check of the team.'),
       defaultTitle: t('Viikkopalaveri', 'Weekly team meeting'),
-      defaultLocation: `${roomAalto} / Teams`,
+      defaultLocation: `${roomSaimaa} / Teams`,
       durationMinutes: 45,
       agenda: [
         [t('Edellisen palaverin toimenpiteet', 'Action items from the previous meeting'), 5],
@@ -167,7 +167,7 @@ function content(lang: Lang): { organization: string; templates: DemoTemplate[];
       name: t('Johtoryhmän kokous', 'Management team meeting'),
       description: t('Johtoryhmän kuukausikokous: talous, myynti ja henkilöstö.', 'Monthly management team meeting: finances, sales and staff.'),
       defaultTitle: t('Johtoryhmän kokous', 'Management team meeting'),
-      defaultLocation: roomKoivu,
+      defaultLocation: roomPaijanne,
       durationMinutes: 90,
       agenda: [
         [t('Kokouksen avaus ja asialistan hyväksyminen', 'Opening and approval of the agenda'), 5],
@@ -195,7 +195,7 @@ function content(lang: Lang): { organization: string; templates: DemoTemplate[];
   const [weekly, management, steering] = [0, 1, 2];
   const weeklyTitle = templates[weekly]!.defaultTitle;
   const managementTitle = templates[management]!.defaultTitle;
-  const steeringTitle = t(`Ohjausryhmä: ${customer}, verkkokauppa`, `Steering group: ${customer} web shop`);
+  const steeringTitle = t(`Ohjausryhmä: ${customer}, kerhohuoneen remontti`, `Steering group: ${customer}, club room renovation`);
   const team: [PersonKey, Attendance][] = [
     ['me', 'present'],
     ['maija', 'present'],
@@ -213,7 +213,7 @@ function content(lang: Lang): { organization: string; templates: DemoTemplate[];
       day: -90,
       start: '10:00',
       end: '11:00',
-      location: roomKoivu,
+      location: roomPaijanne,
       description: t('Uusiin toimitiloihin muuton suunnittelu.', 'Planning the move to the new office.'),
       notes: t('Muutto toteutettiin suunnitellusti.', 'The move was carried out as planned.'),
       status: 'held',
@@ -228,7 +228,7 @@ function content(lang: Lang): { organization: string; templates: DemoTemplate[];
       day: -42,
       start: '10:00',
       end: '11:30',
-      location: roomKoivu,
+      location: roomPaijanne,
       status: 'held',
       template: management,
       people: [['me', 'present', chair], ['maija', 'present', secretary], ['juha', 'present'], ['laura', 'excused']],
@@ -254,13 +254,13 @@ function content(lang: Lang): { organization: string; templates: DemoTemplate[];
       day: -28,
       start: '09:00',
       end: '09:45',
-      location: `${roomAalto} / Teams`,
+      location: `${roomSaimaa} / Teams`,
       status: 'held',
       template: weekly,
       people: team,
       agendaNotes: [
         t('Edellisen viikon toimenpiteet on tehty.', 'Last week’s action items are done.'),
-        t(`${customerOf} verkkokauppaprojekti käynnistyi.`, `The web shop project of ${customer} has started.`),
+        t(`${customer} pyysi tarjousta kerhohuoneen remontista.`, `${customer} asked for a quotation for its club room renovation.`),
         t('Kaksi uutta työntekijää aloittaa ensi kuussa.', 'Two new employees start next month.'),
         t('Neuvotteluhuoneen projektori ei toimi.', 'The meeting room projector does not work.'),
       ],
@@ -276,24 +276,24 @@ function content(lang: Lang): { organization: string; templates: DemoTemplate[];
       start: '13:00',
       end: '14:00',
       location: 'Teams',
-      description: t(`${customerOf} verkkokaupan uudistusprojektin ohjausryhmä.`, `Steering group of the web shop renewal project of ${customer}.`),
+      description: t(`${customerOf} kerhohuoneen remontin ohjausryhmä.`, `Steering group of the club room renovation of ${customer}.`),
       status: 'held',
       template: steering,
       createdBy: 'juha',
-      people: [['me', 'present', chair], ['juha', 'present', projectManager], ['pekka', 'present', contact]],
+      people: [['me', 'present', chair], ['juha', 'present', projectManager], ['customer', 'present', contact]],
       agendaNotes: [
-        t('Määrittely on valmis, ja toteutus on alkanut.', 'The specification is done and implementation has started.'),
-        t('Budjetissa on pysytty.', 'The project is on budget.'),
-        t('Testiympäristön käyttöoikeudet viivästyvät.', 'Access to the test environment is delayed.'),
-        t('Julkaisua esitetään siirrettäväksi kahdella viikolla.', 'Proposal to move the launch by two weeks.'),
+        t('Suunnitelma on valmis, ja tarjous on hallituksen käsittelyssä.', 'The plan is done and the board is considering the quotation.'),
+        t('Tarjous mahtuu taloyhtiön budjettiin.', 'The quotation fits the housing company’s budget.'),
+        t('Kerhohuoneen avainten luovutus viivästyy.', 'Handing over the keys to the club room is delayed.'),
+        t('Aloitusta esitetään siirrettäväksi kahdella viikolla.', 'Proposal to move the start by two weeks.'),
       ],
       decisions: [
-        [t('Julkaisupäivä siirretään kahdella viikolla.', 'The launch date is moved by two weeks.'), 3],
+        [t('Aloituspäivä siirretään kahdella viikolla.', 'The start date is moved by two weeks.'), 3],
         [t('Lisätyöt laskutetaan erikseen hyväksytyn tarjouksen mukaan.', 'Extra work is invoiced separately according to the approved quotation.'), 1],
       ],
       actions: [
         { title: t('Lähetä päivitetty projektiaikataulu asiakkaalle', 'Send the updated project schedule to the customer'), who: 'me', due: -5, status: 'open', agenda: 3 },
-        { title: t('Sovi testiympäristön käyttöoikeuksista', 'Agree on access to the test environment'), who: 'juha', due: -3, status: 'open', agenda: 2 },
+        { title: t('Sovi kerhohuoneen avaimista', 'Agree on the keys to the club room'), who: 'juha', due: -3, status: 'open', agenda: 2 },
       ],
     },
     {
@@ -301,14 +301,14 @@ function content(lang: Lang): { organization: string; templates: DemoTemplate[];
       day: -14,
       start: '09:00',
       end: '09:45',
-      location: `${roomAalto} / Teams`,
+      location: `${roomSaimaa} / Teams`,
       status: 'held',
       template: weekly,
       people: [...team.slice(0, 4), ['timo', 'absent']],
       agendaNotes: [
         t('Yksi toimenpide on kesken.', 'One action item is still in progress.'),
         t('Asiakastyytyväisyyskysely lähetetään kuun lopussa.', 'The customer satisfaction survey is sent at the end of the month.'),
-        t('Verkkokauppaprojekti etenee aikataulussa.', 'The web shop project is on schedule.'),
+        t('Kerhohuoneen remontin tarjous hyväksyttiin.', 'The quotation for the club room renovation was accepted.'),
         '',
       ],
       actions: [
@@ -331,7 +331,7 @@ function content(lang: Lang): { organization: string; templates: DemoTemplate[];
       day: -7,
       start: '09:00',
       end: '09:45',
-      location: `${roomAalto} / Teams`,
+      location: `${roomSaimaa} / Teams`,
       status: 'held',
       template: weekly,
       people: [...team, ['laura', 'present']],
@@ -354,7 +354,7 @@ function content(lang: Lang): { organization: string; templates: DemoTemplate[];
       day: -3,
       start: '10:00',
       end: '11:30',
-      location: roomKoivu,
+      location: roomPaijanne,
       status: 'held',
       template: management,
       createdBy: 'maija',
@@ -387,7 +387,7 @@ function content(lang: Lang): { organization: string; templates: DemoTemplate[];
       day: 0,
       start: '13:00',
       end: '13:45',
-      location: `${roomAalto} / Teams`,
+      location: `${roomSaimaa} / Teams`,
       status: 'planned',
       template: weekly,
       people: invited(['me', 'maija', 'juha', 'anna', 'timo', 'laura']),
@@ -397,19 +397,19 @@ function content(lang: Lang): { organization: string; templates: DemoTemplate[];
       day: 2,
       start: '10:00',
       end: '11:00',
-      location: t(`${customerOf} toimisto`, `Office of ${customer}`),
+      location: 'Koivurinteentie 4, Espoo',
       status: 'planned',
       createdBy: 'juha',
-      people: [['me', 'invited'], ['juha', 'invited'], ['pekka', 'invited', contact]],
+      people: [['me', 'invited'], ['juha', 'invited'], ['customer', 'invited', contact]],
       agenda: [
         [t('Nykyisen sopimuksen tilanne', 'Status of the current contract'), 'juha', 15, ''],
         // A topic added from Contract Reminder's upcoming deadlines ("Add from other apps").
         [
-          t(`Sopimus päättyy: ${customerOf} verkkokaupan ylläpito`, `Contract ends: ${customer} web shop maintenance`),
+          t('Sopimus päättyy: Kiinteistön huoltosopimus', 'Contract ends: Property maintenance agreement'),
           'juha',
           10,
           '',
-          { app: 'contract-reminder', appName: 'Contract Reminder', itemId: 'deadline:demo-web-shop:expiry' },
+          { app: 'contract-reminder', appName: 'Contract Reminder', itemId: 'deadline:demo-maintenance:expiry' },
         ],
         [t('Jatkosopimuksen sisältö ja hinnoittelu', 'Scope and pricing of the renewal'), 'me', 30, ''],
         [t('Seuraavat askeleet', 'Next steps'), null, 15, ''],
@@ -433,7 +433,7 @@ function content(lang: Lang): { organization: string; templates: DemoTemplate[];
       day: 7,
       start: '09:00',
       end: '09:45',
-      location: `${roomAalto} / Teams`,
+      location: `${roomSaimaa} / Teams`,
       status: 'planned',
       template: weekly,
       people: invited(['me', 'maija', 'juha', 'anna', 'timo', 'laura']),
@@ -447,14 +447,14 @@ function content(lang: Lang): { organization: string; templates: DemoTemplate[];
       status: 'planned',
       template: steering,
       createdBy: 'juha',
-      people: [['me', 'invited', chair], ['juha', 'invited', projectManager], ['pekka', 'invited', contact]],
+      people: [['me', 'invited', chair], ['juha', 'invited', projectManager], ['customer', 'invited', contact]],
     },
     {
       title: managementTitle,
       day: 21,
       start: '10:00',
       end: '11:30',
-      location: roomKoivu,
+      location: roomPaijanne,
       status: 'planned',
       template: management,
       people: invited(['me', 'maija', 'juha', 'laura', 'timo']),
@@ -464,7 +464,7 @@ function content(lang: Lang): { organization: string; templates: DemoTemplate[];
       day: 35,
       start: '14:00',
       end: '15:00',
-      location: roomAalto,
+      location: roomSaimaa,
       status: 'planned',
       people: invited(['me', 'laura']),
     },
@@ -473,12 +473,12 @@ function content(lang: Lang): { organization: string; templates: DemoTemplate[];
       day: 60,
       start: '09:00',
       end: '11:00',
-      location: roomKoivu,
+      location: roomPaijanne,
       status: 'planned',
       people: invited(['me', 'maija']),
     },
   ];
-  return { organization: t('Esimerkki Oy', 'Example Ltd'), templates, meetings, customerContact: 'Pekka Lahtinen' };
+  return { organization: t('Esimerkki Oy', 'Example Ltd'), templates, meetings, customerContact: 'Anna Laine' };
 }
 
 function insertDemo(db: Db, caller: SessionUser, lang: Lang, tz: string, now: Date): void {
@@ -493,12 +493,12 @@ function insertDemo(db: Db, caller: SessionUser, lang: Lang, tz: string, now: Da
   const createdTs = stamp(nowMs - 120 * 86_400_000);
 
   // Demo users: no single sign-on subject, no password, deactivated.
-  const userIds = new Map<PersonKey, number | null>([['me', caller.id], ['pekka', null]]);
+  const userIds = new Map<PersonKey, number | null>([['me', caller.id], ['customer', null]]);
   const insertUser = db.prepare(
     `INSERT INTO users (email, name, password_hash, role, locale, disabled, created_at, updated_at, demo)
      VALUES (?, ?, ?, ?, ?, 1, ?, ?, 1)`,
   );
-  const emails = new Map<PersonKey, string>([['me', caller.email], ['pekka', '']]);
+  const emails = new Map<PersonKey, string>([['me', caller.email], ['customer', '']]);
   for (const [key, p] of Object.entries(PEOPLE) as [keyof typeof PEOPLE, (typeof PEOPLE)[keyof typeof PEOPLE]][]) {
     // A real user with the same address keeps it; the demo person then gets a numbered one.
     let email = p.email;
@@ -507,8 +507,8 @@ function insertDemo(db: Db, caller: SessionUser, lang: Lang, tz: string, now: Da
     userIds.set(key, Number(res.lastInsertRowid));
     emails.set(key, email);
   }
-  const nameOf = (key: PersonKey) => (key === 'me' ? caller.name : key === 'pekka' ? c.customerContact : PEOPLE[key].name);
-  const titleOf = (key: PersonKey) => (key === 'me' || key === 'pekka' ? '' : PEOPLE[key].title[lang === 'fi' ? 0 : 1]);
+  const nameOf = (key: PersonKey) => (key === 'me' ? caller.name : key === 'customer' ? c.customerContact : PEOPLE[key].name);
+  const titleOf = (key: PersonKey) => (key === 'me' || key === 'customer' ? '' : PEOPLE[key].title[lang === 'fi' ? 0 : 1]);
 
   // An empty organization name gets the example company's, marked so that removing the demo empties it again.
   const org = db.prepare("SELECT value FROM settings WHERE key = 'organizationName'").get() as { value: string } | undefined;

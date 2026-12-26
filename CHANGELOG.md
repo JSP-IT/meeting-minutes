@@ -6,6 +6,12 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+### Changed
+
+- The example data that JSP-IT Business Suite adds is now that of the example company the suite's apps share: the
+  meetings are in the same rooms as in Office Booking, and the customer project is the club room renovation that
+  Quotation Calculator and Contract Reminder also have.
+
 ### Fixed
 
 - A new action item sent as a task could be linked to the old, perhaps already completed task of a deleted action item,
