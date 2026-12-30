@@ -6,6 +6,10 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+### Security
+
+- The library that finds the files of the web pages (glob 15.0.20) is updated to a version without a known fault.
+
 ## [0.11.0] - 2026-12-26
 
 ### Added
