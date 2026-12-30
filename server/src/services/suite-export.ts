@@ -67,6 +67,14 @@ const emailOrEmpty = z
   .max(254)
   .refine((s) => s === '' || (s === s.toLowerCase() && z.email().safeParse(s).success), 'Invalid email address');
 
+// A record of another suite app: '' for none, and in documents of versions that did not have it.
+const suiteApp = z.string().regex(/^([a-z0-9-]{1,40})?$/).default('');
+const suiteRecord = z.string().regex(/^([A-Za-z0-9_.:-]{1,80})?$/).default('');
+const suiteLink = z.string().refine(isLinkOrEmpty, 'Expected an http or https address').default('');
+const WHOLE_REFERENCE = 'A reference needs the app, the id and the name, and nothing without them';
+const wholeReference = (app: string, id: string, name: string, rest: string) =>
+  id === '' ? app === '' && name === '' && rest === '' : app !== '' && name.trim() !== '';
+
 const ROWS = {
   templates: z.object({
     id: rowId,
@@ -101,8 +109,20 @@ const ROWS = {
       createdBy: userRef,
       createdAt: timestamp,
       updatedAt: timestamp,
+      // The project and the customer in other suite apps (since version 0.12.0; older documents have none).
+      projectApp: suiteApp,
+      projectId: suiteRecord,
+      projectName: str(200).default(''),
+      projectUrl: suiteLink,
+      customerApp: suiteApp,
+      customerId: suiteRecord,
+      customerName: str(200).default(''),
+      customerBusinessId: str(50).default(''),
+      customerUrl: suiteLink,
     })
-    .refine((m) => !m.startTime || !m.endTime || m.endTime > m.startTime, { message: 'End time must be after start time', path: ['endTime'] }),
+    .refine((m) => !m.startTime || !m.endTime || m.endTime > m.startTime, { message: 'End time must be after start time', path: ['endTime'] })
+    .refine((m) => wholeReference(m.projectApp, m.projectId, m.projectName, m.projectUrl), { message: WHOLE_REFERENCE, path: ['projectId'] })
+    .refine((m) => wholeReference(m.customerApp, m.customerId, m.customerName, m.customerUrl + m.customerBusinessId), { message: WHOLE_REFERENCE, path: ['customerId'] }),
   participants: z.object({
     id: rowId,
     meetingId: rowId,
@@ -123,10 +143,10 @@ const ROWS = {
       durationMinutes: minutes,
       notes: str(20_000),
       // The item of another suite app the topic was added from (since version 0.9.0; older documents have none).
-      sourceApp: z.string().regex(/^([a-z0-9-]{1,40})?$/).default(''),
+      sourceApp: suiteApp,
       sourceAppName: str(200).default(''),
-      sourceItemId: z.string().regex(/^([A-Za-z0-9_.:-]{1,80})?$/).default(''),
-      sourceUrl: z.string().refine(isLinkOrEmpty, 'Expected an http or https address').default(''),
+      sourceItemId: suiteRecord,
+      sourceUrl: suiteLink,
     })
     .refine((a) => (a.sourceApp === '') === (a.sourceItemId === '') && (a.sourceApp !== '' || (a.sourceAppName === '' && a.sourceUrl === '')), {
       message: 'A source needs both the app and the item, and nothing without them',
@@ -248,6 +268,15 @@ const TABLES: { key: TableKey; table: string; order: string; keyOf: (row: Row) =
       { col: 'created_by', key: 'createdBy', user: true },
       { col: 'created_at', key: 'createdAt' },
       { col: 'updated_at', key: 'updatedAt' },
+      { col: 'project_app', key: 'projectApp' },
+      { col: 'project_id', key: 'projectId' },
+      { col: 'project_name', key: 'projectName' },
+      { col: 'project_url', key: 'projectUrl' },
+      { col: 'customer_app', key: 'customerApp' },
+      { col: 'customer_id', key: 'customerId' },
+      { col: 'customer_name', key: 'customerName' },
+      { col: 'customer_business_id', key: 'customerBusinessId' },
+      { col: 'customer_url', key: 'customerUrl' },
     ],
   },
   {
@@ -367,6 +396,8 @@ type Counts = Partial<Record<(typeof COUNTED)[number], number>>;
 
 /** Stored absolute addresses that point to suite apps, rewritten by `urlRewrites`. */
 const URL_FIELDS: { key: TableKey; field: string }[] = [
+  { key: 'meetings', field: 'projectUrl' },
+  { key: 'meetings', field: 'customerUrl' },
   { key: 'agendaItems', field: 'sourceUrl' },
   { key: 'actionItemTasks', field: 'taskUrl' },
   { key: 'meetingBookings', field: 'bookingUrl' },

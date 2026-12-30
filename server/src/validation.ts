@@ -111,6 +111,23 @@ export const suiteAgendaItemsBody = z.object({
 });
 
 export const id = z.coerce.number().int().positive().max(Number.MAX_SAFE_INTEGER);
+/** A search for the project or the customer of a meeting; empty gives the first ones. */
+const referenceSearch = z.string().trim().max(100).default('');
+export const suiteReferenceQuery = z.object({ q: referenceSearch });
+/** The chosen record, and the search it was found with. */
+export const suiteReferenceBody = z.object({
+  app: z.string().regex(/^[a-z0-9-]{1,40}$/, 'Invalid app'),
+  id: z.string().regex(/^[A-Za-z0-9_.:-]{1,80}$/, 'Invalid record'),
+  q: referenceSearch,
+});
+
+/** `GET /api/suite/customer-records`: a customer of Customer Management, and its business ID when it has one. */
+export const suiteCustomerRecordsQuery = z.object({
+  customer: z.string().regex(/^[A-Za-z0-9_.:-]{1,80}$/),
+  businessId: z.string().max(50).default(''),
+  limit: z.string().regex(/^\d{1,2}$/).transform(Number).pipe(z.number().min(1).max(50)).default(20),
+});
+
 export const idParams = z.object({ id });
 
 export const locale = z.enum(['en', 'fi']);

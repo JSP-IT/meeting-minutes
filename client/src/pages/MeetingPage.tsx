@@ -23,6 +23,7 @@ import {
 import { SendTaskDialog, SentTasks, useTaskStatusRefresh } from '../components/SuiteTasks.tsx';
 import { RoomBookingSection, RoomFact } from '../components/RoomBooking.tsx';
 import { AgendaFromAppsDialog, AgendaSourceLine } from '../components/AgendaFromApps.tsx';
+import { ReferenceFact, ReferenceSection } from '../components/SuiteReferences.tsx';
 
 type TabKey = 'details' | 'agenda' | 'participants' | 'decisions' | 'actions';
 const TABS: { key: TabKey; label: MessageKey }[] = [
@@ -194,6 +195,12 @@ function DetailsTab({ meeting, onSaved, onDirty, readOnly }: TabProps) {
       </fieldset>
       {!readOnly && <SaveBar dirty={dirty} busy={save.busy} flash={save.flash} error={save.error} />}
       {(auth?.suiteBooking || meeting.roomBooking) && <RoomBookingSection meeting={meeting} readOnly={readOnly || !auth?.suiteBooking} unsaved={dirty} onChanged={onSaved} />}
+      {(['project', 'customer'] as const).map((kind) => {
+        const canChoose = !!(kind === 'project' ? auth?.suiteProjects : auth?.suiteCustomers);
+        return (
+          (canChoose || meeting[kind]) && <ReferenceSection key={kind} kind={kind} meeting={meeting} readOnly={readOnly} canChoose={canChoose} onChanged={onSaved} />
+        );
+      })}
     </form>
   );
 }
@@ -950,6 +957,8 @@ export function MeetingPage() {
               </span>
             )}
             <RoomFact booking={meeting.roomBooking} />
+            <ReferenceFact kind="project" reference={meeting.project} />
+            <ReferenceFact kind="customer" reference={meeting.customer} />
             <MeetingStatusBadge status={meeting.status} archived={archived} />
           </div>
         </div>

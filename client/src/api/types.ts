@@ -41,6 +41,10 @@ export interface AuthStatus {
   suiteBar?: boolean;
   /** Agenda topics can be added from the other Business Suite apps' upcoming items. */
   suiteAgenda?: boolean;
+  /** A project from Project Management can be chosen for a meeting. */
+  suiteProjects?: boolean;
+  /** A customer from a customer directory can be chosen for a meeting. */
+  suiteCustomers?: boolean;
 }
 
 /** An administrators' message of the Business Suite, shown as a banner. */
@@ -211,7 +215,32 @@ export interface MeetingDetail {
   actions: ActionItem[];
   /** The meeting room booked from Office Booking, or null. */
   roomBooking?: RoomBooking | null;
+  /** The project and the customer that the meeting is about, from other apps, or null. */
+  project?: SuiteReference | null;
+  customer?: SuiteReference | null;
 }
+
+/** A record of another Business Suite app. Text from other apps is plain text; `url` is '' without a link. */
+export interface SuiteReference {
+  app: string;
+  id: string;
+  name: string;
+  url: string;
+}
+
+/** The answer of GET /api/meetings/:id/project/options and /customer/options: what each app found. */
+export interface ReferenceOptions {
+  signIn: boolean;
+  sources: {
+    app: string | null;
+    name: string;
+    state: 'ok' | 'forbidden' | 'unsupported' | 'unavailable';
+    items: { id: string; name: string; detail: string; businessId: string; url: string }[];
+  }[];
+}
+
+export type SetReferenceState = 'not_found' | 'sign_in' | 'forbidden' | 'unsupported' | 'unavailable';
+export type SetReferenceResult = { state: 'ok'; meeting: MeetingDetail } | { state: SetReferenceState };
 
 /** A meeting room booked from Office Booking. Text from Office Booking is plain text; `url` is '' without a link. */
 export interface RoomBooking {

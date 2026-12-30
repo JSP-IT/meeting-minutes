@@ -38,8 +38,10 @@ const env = () => ({
   SUITE_TASK_URLS: `${address},${address}/onboarding`,
   SUITE_BOOKING_URL: address,
   SUITE_AGENDA_URLS: address,
+  SUITE_PROJECTS_URL: address,
+  SUITE_DIRECTORY_URL: `${address},${address}/quotes`,
 });
-const IGNORED = ['OIDC_ISSUER', 'OIDC_CLIENT_SECRET', 'SUITE_URL', 'SUITE_INTERNAL_URL', 'SUITE_TASK_URLS', 'SUITE_BOOKING_URL', 'SUITE_AGENDA_URLS', 'AUTH_LOCAL_LOGIN'];
+const IGNORED = ['OIDC_ISSUER', 'OIDC_CLIENT_SECRET', 'SUITE_URL', 'SUITE_INTERNAL_URL', 'SUITE_TASK_URLS', 'SUITE_BOOKING_URL', 'SUITE_AGENDA_URLS', 'SUITE_PROJECTS_URL', 'SUITE_DIRECTORY_URL', 'AUTH_LOCAL_LOGIN'];
 const isolatedApp = () => makeApp(undefined, loadConfig(env()));
 
 /** An account that single sign-on made: it has no password. */
@@ -78,7 +80,7 @@ describe('isolated mode', () => {
     const t = await isolatedApp();
     const admin = await setupAdmin(t.app);
     const status = (await admin.get('/api/auth/status')).json();
-    expect(status).toMatchObject({ setupRequired: false, isolated: true, localLogin: true, sso: null, suiteUrl: null, suiteBar: false, suiteTasks: false, suiteBooking: false, suiteAgenda: false });
+    expect(status).toMatchObject({ setupRequired: false, isolated: true, localLogin: true, sso: null, suiteUrl: null, suiteBar: false, suiteTasks: false, suiteBooking: false, suiteAgenda: false, suiteProjects: false, suiteCustomers: false });
     const other = await userClient(t.app, admin, 'viewer', 'other@example.com');
     expect((await other.get('/api/auth/status')).json()).not.toHaveProperty('isolated');
     const anon = new Client(t.app);
@@ -90,7 +92,7 @@ describe('isolated mode', () => {
     expect((await anon.get('/auth/oidc/login')).statusCode).toBe(404);
     expect((await anon.get('/auth/oidc/callback?code=x&state=y')).statusCode).toBe(404);
     const suite = (method: 'GET' | 'POST' | 'DELETE', url: string) => t.app.inject({ method, url, headers: { authorization: 'Bearer x.y.z' } });
-    for (const path of ['summary', 'feed', 'agenda', 'notifications', 'demo', 'export', 'import']) expect((await suite('GET', `/api/suite/${path}`)).statusCode, path).toBe(404);
+    for (const path of ['summary', 'feed', 'agenda', 'notifications', 'demo', 'export', 'import', 'customer-records?customer=customer:12']) expect((await suite('GET', `/api/suite/${path}`)).statusCode, path).toBe(404);
     expect((await suite('POST', '/api/suite/demo')).statusCode).toBe(404);
     expect((await admin.get('/api/suite-bar')).statusCode).toBe(204);
     expect((await admin.post('/api/suite-bar/messages/1/dismiss')).statusCode).toBe(204);
@@ -99,7 +101,7 @@ describe('isolated mode', () => {
     expect(connections).toBe(0);
   });
 
-  it('tasks, room bookings and topics from other apps are off, and what was linked earlier stays', async () => {
+  it('tasks, room bookings, topics, projects and customers from other apps are off, and what was linked earlier stays', async () => {
     const t = await isolatedApp();
     const admin = await setupAdmin(t.app);
     const body = { title: 'Weekly', meetingDate: '2026-06-12', startTime: '09:00', endTime: '10:00' };
@@ -110,6 +112,10 @@ describe('isolated mode', () => {
     t.db
       .prepare("INSERT INTO meeting_bookings (meeting_id, booking_id, booking_url, resource_id, resource_name, start_at, end_at, booked_at) VALUES (?, 'b1', ?, 'r1', 'Saimaa', ?, ?, ?)")
       .run(meeting.id, `${address}/bookings/1`, '2026-06-12T09:00:00+03:00', '2026-06-12T10:00:00+03:00', ts);
+
+    t.db
+      .prepare("UPDATE meetings SET project_app = 'project-management', project_id = 'project:5', project_name = 'Club room', project_url = ?, customer_app = 'customer-management', customer_id = 'customer:12', customer_name = 'Northwind' WHERE id = ?")
+      .run(`${address}/projects/5`, meeting.id);
 
     const m = `/api/meetings/${meeting.id}`;
     for (const res of [
@@ -122,15 +128,23 @@ describe('isolated mode', () => {
       await admin.post(`${m}/room-booking/sync`),
       await admin.get(`${m}/agenda/suite-items`),
       await admin.post(`${m}/agenda/suite-items`, { items: [{ app: 'contract-reminder', id: 'x' }] }),
+      await admin.get(`${m}/project/options`),
+      await admin.put(`${m}/project`, { app: 'project-management', id: 'project:6' }),
+      await admin.get(`${m}/customer/options`),
+      await admin.put(`${m}/customer`, { app: 'customer-management', id: 'customer:13' }),
     ]) expect(res.statusCode).toBe(404);
 
     // The meeting can still be changed, and nothing waits to be sent when isolated mode ends.
     expect((await admin.put(m, { ...body, startTime: '11:00', endTime: '12:00' })).statusCode).toBe(200);
     expect((await admin.get(m)).json()).toMatchObject({
       startTime: '11:00',
+      project: { name: 'Club room', url: `${address}/projects/5` },
+      customer: { name: 'Northwind', url: '' },
       roomBooking: { resourceName: 'Saimaa', url: `${address}/bookings/1`, sync: 'ok' },
       actions: [{ sentTasks: [{ app: 'business-checklists', url: `${address}/checklists/1`, status: null }] }],
     });
+    // A reference can be removed without asking the other app.
+    expect((await admin.delete(`${m}/project`)).json()).toMatchObject({ state: 'ok', meeting: { project: null, customer: { name: 'Northwind' } } });
     expect((await admin.delete(m)).statusCode).toBe(204);
     expect(connections).toBe(0);
   });

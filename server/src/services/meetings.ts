@@ -122,6 +122,26 @@ export interface RoomBooking {
   bookedBy: string | null;
   bookedByUserId: number | null;
 }
+/**
+ * A record of another Business Suite app that a meeting is about: its id there, with the name and the link it had when it
+ * was chosen. `url` is '' when the app gave no usable link.
+ */
+export interface SuiteReference {
+  app: string;
+  id: string;
+  name: string;
+  url: string;
+}
+
+/** A meeting in the records of a customer (`GET /api/suite/customer-records`). */
+export interface CustomerMeetingRow {
+  id: number;
+  title: string;
+  meetingDate: string;
+  status: MeetingSummary['status'];
+  archived: number;
+}
+
 export interface MeetingDetail extends Omit<MeetingSummary, 'openActions' | 'decisionCount'> {
   description: string;
   notes: string;
@@ -134,6 +154,10 @@ export interface MeetingDetail extends Omit<MeetingSummary, 'openActions' | 'dec
   actions: ActionItem[];
   /** The meeting room booked for the meeting, or null; a cancelled booking that is in step is null too. */
   roomBooking: RoomBooking | null;
+  /** The project in Project Management that the meeting is about, or null. */
+  project: SuiteReference | null;
+  /** The customer that the meeting is about, from a customer directory, or null. */
+  customer: SuiteReference | null;
 }
 
 interface MeetingRow {
@@ -151,6 +175,15 @@ interface MeetingRow {
   created_by: number | null;
   created_at: string;
   updated_at: string;
+  project_app: string;
+  project_id: string;
+  project_name: string;
+  project_url: string;
+  customer_app: string;
+  customer_id: string;
+  customer_name: string;
+  customer_business_id: string;
+  customer_url: string;
 }
 
 interface ActionRow {
@@ -249,11 +282,11 @@ export class MeetingService {
     if (query.q) {
       const p = likePattern(query.q);
       where.push(`(m.title LIKE ? ESCAPE '\\' OR m.location LIKE ? ESCAPE '\\' OR m.description LIKE ? ESCAPE '\\'
-        OR m.notes LIKE ? ESCAPE '\\'
+        OR m.notes LIKE ? ESCAPE '\\' OR m.project_name LIKE ? ESCAPE '\\' OR m.customer_name LIKE ? ESCAPE '\\'
         OR EXISTS (SELECT 1 FROM agenda_items g WHERE g.meeting_id = m.id AND (g.title LIKE ? ESCAPE '\\' OR g.notes LIKE ? ESCAPE '\\'))
         OR EXISTS (SELECT 1 FROM decisions d WHERE d.meeting_id = m.id AND d.text LIKE ? ESCAPE '\\')
         OR EXISTS (SELECT 1 FROM participants p WHERE p.meeting_id = m.id AND p.name LIKE ? ESCAPE '\\'))`);
-      params.push(p, p, p, p, p, p, p, p);
+      params.push(...Array<string>(10).fill(p));
     }
     if (query.status !== 'any') {
       where.push('m.status = ?');
@@ -388,6 +421,8 @@ export class MeetingService {
       decisions,
       actions,
       roomBooking: this.roomBooking(id),
+      project: r.project_id ? { app: r.project_app, id: r.project_id, name: r.project_name, url: r.project_url } : null,
+      customer: r.customer_id ? { app: r.customer_app, id: r.customer_id, name: r.customer_name, url: r.customer_url } : null,
     };
   }
 
@@ -500,7 +535,7 @@ export class MeetingService {
   }
 
   /**
-   * Copies a meeting as a new planned meeting: details, agenda (without minutes notes) and participants
+   * Copies a meeting as a new planned meeting: details, project and customer, agenda (without minutes notes) and participants
    * (attendance reset). Decisions and action items belong to the original meeting and are not copied.
    */
   duplicate(id: number, userId: number, meetingDate?: string): MeetingDetail {
@@ -526,6 +561,14 @@ export class MeetingService {
           ts,
         );
       const newId = Number(res.lastInsertRowid);
+      // The copy is about the same project and customer.
+      this.db
+        .prepare(
+          `UPDATE meetings SET (project_app, project_id, project_name, project_url, customer_app, customer_id, customer_name,
+             customer_business_id, customer_url) = (SELECT project_app, project_id, project_name, project_url, customer_app, customer_id,
+             customer_name, customer_business_id, customer_url FROM meetings WHERE id = ?) WHERE id = ?`,
+        )
+        .run(id, newId);
       // A topic from another app keeps its source in the copy, so the same item is not added to the copy twice.
       const insA = this.db.prepare(
         `INSERT INTO agenda_items (meeting_id, position, title, presenter, duration_minutes, source_app, source_app_name,
@@ -541,6 +584,46 @@ export class MeetingService {
       src.participants.forEach((p, i) => insP.run(newId, i, p.name, p.email, p.role, p.userId));
       return this.get(newId);
     });
+  }
+
+  /** Sets the meeting's project or customer, or removes it with null. `businessId` is the customer's. */
+  setReference(id: number, kind: 'project' | 'customer', reference: SuiteReference | null, businessId = ''): MeetingDetail {
+    const r = reference ?? { app: '', id: '', name: '', url: '' };
+    const values = [r.app, r.id, r.name, r.url, this.now().toISOString()];
+    const res =
+      kind === 'project'
+        ? this.db.prepare('UPDATE meetings SET project_app = ?, project_id = ?, project_name = ?, project_url = ?, updated_at = ? WHERE id = ?').run(...values, id)
+        : this.db
+            .prepare('UPDATE meetings SET customer_app = ?, customer_id = ?, customer_name = ?, customer_url = ?, updated_at = ?, customer_business_id = ? WHERE id = ?')
+            .run(...values, reference ? businessId : '', id);
+    if (res.changes === 0) throw new NotFoundError('Meeting');
+    return this.get(id);
+  }
+
+  /**
+   * The meetings of a customer of Customer Management, newest first, at most `limit`, and how many there are: those that
+   * refer to the customer `customerId` there, and those whose customer has the same business ID without spaces and case. A
+   * name alone is never enough.
+   */
+  customerMeetings(customerId: string, businessId: string, limit: number): { total: number; items: CustomerMeetingRow[] } {
+    const key = (v: string) => v.replace(/\s+/g, '').toLowerCase();
+    const wanted = key(businessId);
+    const spellings = wanted
+      ? (this.db.prepare("SELECT DISTINCT customer_business_id AS v FROM meetings WHERE customer_business_id <> ''").all() as { v: string }[])
+          .map((r) => r.v)
+          .filter((v) => key(v) === wanted)
+      : [];
+    const where = `((m.customer_app = 'customer-management' AND m.customer_id = ?)
+      OR (m.customer_id <> '' AND m.customer_business_id IN (SELECT value FROM json_each(?))))`;
+    const params = [customerId, JSON.stringify(spellings)];
+    const { total } = this.db.prepare(`SELECT COUNT(*) AS total FROM meetings m WHERE ${where}`).get(...params) as { total: number };
+    const items = this.db
+      .prepare(
+        `SELECT m.id, m.title, m.meeting_date AS meetingDate, m.status, m.archived_at IS NOT NULL AS archived FROM meetings m WHERE ${where}
+          ORDER BY m.meeting_date DESC, m.start_time DESC, m.id DESC LIMIT ?`,
+      )
+      .all(...params, limit) as unknown as CustomerMeetingRow[];
+    return { total, items };
   }
 
   setArchived(id: number, archived: boolean): MeetingDetail {

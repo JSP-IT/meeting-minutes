@@ -11,6 +11,7 @@ import type { SuiteTasks } from './services/suite-tasks.ts';
 import type { SuiteBookings } from './services/suite-bookings.ts';
 import type { SuiteBar } from './services/suite-bar.ts';
 import type { SuiteAgendaTopics } from './services/suite-agenda-topics.ts';
+import type { SuiteReferences } from './services/suite-references.ts';
 
 declare module 'fastify' {
   interface FastifyInstance {
@@ -47,6 +48,10 @@ export interface AppContext {
   suiteBar: SuiteBar | null;
   /** Agenda topics from other apps' upcoming items (SUITE_AGENDA_URLS); null when not configured or without single sign-on. */
   suiteAgendaTopics: SuiteAgendaTopics | null;
+  /** Projects from Project Management (SUITE_PROJECTS_URL); null when not configured or without single sign-on. */
+  suiteProjects: SuiteReferences | null;
+  /** Customers from the customer directories (SUITE_DIRECTORY_URL); null when not configured or without single sign-on. */
+  suiteCustomers: SuiteReferences | null;
 }
 
 /** Header every state-changing API request must carry. Browsers cannot send it cross-site without CORS. */

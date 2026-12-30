@@ -1880,7 +1880,42 @@ fieldset:disabled textarea {
   margin: 0;
 }
 
-/* The meeting room booked from Office Booking, below the meeting's details. */
+/* Choosing the project or the customer of a meeting from the other apps. */
+.reference-search {
+  margin: 12px 0;
+}
+.reference-search label {
+  display: block;
+  margin-bottom: 4px;
+  font-weight: 600;
+}
+.reference-search__row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.reference-search__row input {
+  flex: 1 1 220px;
+}
+.reference-results h3 {
+  margin: 16px 0 4px;
+  font-size: 1rem;
+}
+.reference-results ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.reference-results li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 0;
+  border-top: 1px solid var(--border);
+}
+
+/* The meeting room, the project and the customer from other apps, below the meeting's details. */
 .room-booking {
   margin-top: 20px;
   padding-top: 16px;

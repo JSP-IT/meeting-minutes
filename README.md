@@ -66,7 +66,7 @@ Everything runs on your own server with a single SQLite file. No external AI ser
 - **Single sign-on**: optional sign-in through an OpenID Connect provider such as Keycloak, and a summary, the
   day's meetings and action items, the person's agenda, removable demo data, action items as tasks in other apps
   with their status, meeting rooms from Office Booking, agenda topics from the other apps' upcoming items, the
-  suite's notification bell and administrators' messages, and moving to another installation for the [Business Suite](https://github.com/JSP-IT/jsp-business-suite). See
+  project and the customer of a meeting, the suite's notification bell and administrators' messages, and moving to another installation for the [Business Suite](https://github.com/JSP-IT/jsp-business-suite). See
   [Single sign-on and Business Suite](#single-sign-on-and-business-suite).
 
 ## Screenshots
@@ -196,7 +196,7 @@ That is the default, and until you set up single sign-on or the suite it connect
 | Offline | Not supported | Writing the minutes needs a connection to the app's server. The internet is not needed. |
 | Isolated | Supported | `ISOLATED_MODE=true` stops every outbound connection. See [Isolated mode](#isolated-mode). |
 | Headless | Not applicable | There is no command-line tool, as people write the minutes. Scripts can use the [JSON API](#using-the-api), for example to fetch a PDF. |
-| Suite-integrated | Supported | Single sign-on, the dashboard, tasks, meeting rooms and agenda topics. See [Integrations](#integrations-with-other-jsp-it-applications). |
+| Suite-integrated | Supported | Single sign-on, the dashboard, tasks, meeting rooms, agenda topics, projects and customers. See [Integrations](#integrations-with-other-jsp-it-applications). |
 
 | | |
 | --- | --- |
@@ -214,7 +214,7 @@ That is the default, and until you set up single sign-on or the suite it connect
 With `ISOLATED_MODE=true` the app opens no connection to any other server, whatever the other settings say.
 
 - **What is off.** Single sign-on, the link to the dashboard, the bell and the messages, **Send as a task**, **Book a
-  room** and **Add from other apps** are off, and the addresses that the suite and its other apps call (`/api/suite/…`)
+  room**, **Add from other apps**, **Choose a project** and **Choose a customer** are off, and the addresses that the suite and its other apps call (`/api/suite/…`)
   answer *not found*. The settings that are ignored are named in the server's log at start, without their values.
   `AUTH_LOCAL_LOGIN=false` is ignored too, because passwords are the only way to sign in.
 - **What shows it.** Administrators see an *Isolated* badge on every page and a notice under *Settings*.
@@ -227,7 +227,7 @@ With `ISOLATED_MODE=true` the app opens no connection to any other server, whate
   ```
 
   The others get their passwords from that administrator under *Users*.
-- **What stays.** Everything else. Tasks, rooms and topics that were linked earlier keep their links and last known
+- **What stays.** Everything else. Tasks, rooms, topics, projects and customers that were linked earlier keep their links and last known
   status. A booked room does not follow its meeting in this mode, and nothing is sent later: change or cancel the booking
   in Office Booking.
 - **A typing error stops the start.** The value is `true` or `false`; anything else is refused, so that an installation
@@ -245,13 +245,15 @@ With `ISOLATED_MODE=true` the app opens no connection to any other server, whate
   it is, and a task sent earlier shows its last known status.
 - **Office Booking:** the meeting is saved, and its booking shows that it is out of step, with **Try again**.
 - **An app with agenda topics:** it is named in the dialog, and the items of the others are listed.
+- **Project Management or an app with customers:** it is named in the dialog. The meeting keeps the project and the customer
+  that were chosen earlier, with their names and links.
 
 ### Examples
 
 - **An association's secretary on one computer:** `docker compose up -d --build` as in [Quick start](#quick-start). It
   answers only on that computer until you put a reverse proxy with HTTPS in front of it.
 - **In the suite:** the suite's Compose file sets single sign-on, `SUITE_URL`, `SUITE_TASK_URLS`, `SUITE_BOOKING_URL` and
-  `SUITE_AGENDA_URLS` for you. Outside it, set only those you use: with single sign-on and
+  `SUITE_AGENDA_URLS` for you. It does not set `SUITE_PROJECTS_URL` and `SUITE_DIRECTORY_URL` yet. Outside it, set only those you use: with single sign-on and
   `SUITE_BOOKING_URL`, for example, meetings get rooms and the other features stay hidden.
 - **In a network without internet.** Fetch the image on another computer, carry the file over, and start it isolated:
 
@@ -279,6 +281,9 @@ Every integration is optional, and its buttons appear only when its setting is g
 | Business Checklists, Employee Onboarding | [**Action items as tasks**](#action-items-as-tasks-in-other-apps), from this app | Out: title, details, deadline, responsible person's email, link to the meeting. Back: the task's link and whether it is done. | `SUITE_TASK_URLS`; a role in the other app |
 | Office Booking | [**Meeting rooms**](#meeting-rooms-from-office-booking), both ways | In: the rooms and whether they are free. Out: the meeting's title, time and link, and later changes. | `SUITE_BOOKING_URL`; a role in Office Booking |
 | Contract Reminder, Document Expiry Tracker, Business Checklists, Office Booking, Employee Onboarding, Quotation Calculator, Equipment Checkout, Handover Log, Cashflow Planner, Staff Manager, Business Calendar | [**Agenda topics**](#agenda-topics-from-other-apps), to this app | Title, date, details and link of the coming items the person sees there | `SUITE_AGENDA_URLS`; a role in the other app |
+| Project Management (not released yet) | [**The project of a meeting**](#the-project-and-the-customer-of-a-meeting), to this app | The project's id, name and link; its code and customer in the search | `SUITE_PROJECTS_URL`; a role in Project Management |
+| Quotation Calculator, Contract Reminder, Customer Management (not released yet) | [**The customer of a meeting**](#the-project-and-the-customer-of-a-meeting), to this app | The customer's id, name, business ID and link | `SUITE_DIRECTORY_URL`; a role in the other app |
+| Customer Management (not released yet) | [**The customer's meetings**](docs/api.md#the-meetings-of-a-customer), from this app | Title, date, status and link of the meetings with the customer | Single sign-on; `SUITE_CUSTOMER_RECORDS_URLS` in Customer Management |
 | Business Calendar | **Meetings and deadlines**, from this app | The person's meetings and own action items, with links | Single sign-on; `SUITE_AGENDA_URLS` in Business Calendar |
 | Business Suite | **Dashboard**, from this app | The person's counts, meetings and action items of the day, and notifications | Single sign-on |
 | Business Suite | [**Bell and messages**](#notifications-and-messages-in-the-suite), to this app | Number of unread notifications, and the administrators' messages | `SUITE_URL` |
@@ -338,6 +343,8 @@ All settings are environment variables; see [.env.example](.env.example).
 | `SUITE_TASK_URLS` | – | Internal base URLs of the Business Suite apps that take action items as tasks, comma separated, for example `http://business-checklists:3000,http://employee-onboarding:8000`. Needs single sign-on; empty hides the feature. See [Action items as tasks](#action-items-as-tasks-in-other-apps). |
 | `SUITE_BOOKING_URL` | – | Internal base URL of Office Booking, for example `http://office-booking:8080`, to book meeting rooms for meetings. Needs single sign-on; empty hides the feature. See [Meeting rooms from Office Booking](#meeting-rooms-from-office-booking). |
 | `SUITE_AGENDA_URLS` | – | Internal base URLs of the Business Suite apps whose upcoming items can become agenda topics, comma separated, for example `http://contracts:8080,http://documents:8080`. This app itself is left out of the list. Needs single sign-on; empty hides the feature. See [Agenda topics from other apps](#agenda-topics-from-other-apps). |
+| `SUITE_PROJECTS_URL` | – | Internal base URL of Project Management, for example `http://projects:8080`, to choose the project that a meeting is about. Needs single sign-on; empty hides the feature. See [The project and the customer of a meeting](#the-project-and-the-customer-of-a-meeting). |
+| `SUITE_DIRECTORY_URL` | – | Internal base URLs of the Business Suite apps whose customers a meeting can be about, comma separated, for example `http://customers:8080,http://quotation-calculator:8080`; they are shown in this order. Needs single sign-on; empty hides the feature. See [The project and the customer of a meeting](#the-project-and-the-customer-of-a-meeting). |
 | `ISOLATED_MODE` | `false` | `true`: no connections to other servers at all, whatever the settings above say. `true` or `false`; anything else stops the start. See [Isolated mode](#isolated-mode). |
 
 Administrators set the **organization name** shown on exported minutes under *Settings*.
@@ -351,7 +358,7 @@ Administrators set the **organization name** shown on exported minutes under *Se
 |---|:-:|:-:|:-:|
 | View meetings, decisions, action items, templates; export PDF/Markdown | ✓ | ✓ | ✓ |
 | Create, edit, duplicate and archive meetings; edit agendas, minutes, decisions | | ✓ | ✓ |
-| Create, update and complete action items; send them as tasks to other apps; book meeting rooms; add agenda topics from other apps; manage templates | | ✓ | ✓ |
+| Create, update and complete action items; send them as tasks to other apps; book meeting rooms; add agenda topics from other apps; choose a meeting's project and customer; manage templates | | ✓ | ✓ |
 | Delete meetings | | | ✓ |
 | Manage users and roles, set organization name | | | ✓ |
 
@@ -462,7 +469,7 @@ banners at the top of the page, each with **Dismiss**. A dismissed message is go
 
 Business Suite moves everything this app holds to another installation, for example from a hosted suite to
 your own server: templates, meetings with their agenda, minutes, participants, decisions and action items, which
-action items were sent as tasks to which app (with the tasks' status), the meetings' room bookings, which agenda topics came from which app's item (with the link), the organization name and the people they refer to. The suite's
+action items were sent as tasks to which app (with the tasks' status), the meetings' room bookings, which agenda topics came from which app's item (with the link), the meetings' projects and customers, the organization name and the people they refer to. The suite's
 dashboard exports the data of every app into one package and imports it into the apps of a new, empty installation;
 the records keep their ids, so links between the apps keep working, and the links to tasks in the other apps are
 moved to the new addresses. Demo data, passwords, sessions and tokens are not moved. People are matched by email
@@ -495,7 +502,8 @@ the task, also in the action item list. Sending again to the same app gives the 
   random token, which only the browser holds. They are never sent to the browser or logged, and they are deleted
   when the person signs out or the session ends. Before a call, an access token that expires within 30 seconds is
   refreshed at the provider with the app's client id and secret, once per session even for parallel calls. They
-  are kept only when `SUITE_TASK_URLS`, `SUITE_BOOKING_URL`, `SUITE_AGENDA_URLS` or `SUITE_URL` is set.
+  are kept only when `SUITE_TASK_URLS`, `SUITE_BOOKING_URL`, `SUITE_AGENDA_URLS`, `SUITE_PROJECTS_URL`, `SUITE_DIRECTORY_URL`
+  or `SUITE_URL` is set.
 - **Sign in again.** A session from before version 0.5.0, a password session, or a session whose refresh fails
   gets a "sign in again" note with a link in the dialog; nothing else on the page changes.
 - **Failures stay local.** Each call has a time limit of 5 seconds and the apps are asked in parallel. An app that
@@ -564,6 +572,29 @@ other app's name) linking to the item in its app.
   address (`PUT /api/suite/demo/links`), and works without that app too. See the
   [API reference](docs/api.md#agenda-topics-from-other-apps).
 
+### The project and the customer of a meeting
+
+With `SUITE_PROJECTS_URL` or `SUITE_DIRECTORY_URL` set and single sign-on on, the details of a meeting have a **Project** or
+a **Customer** section. Editors and administrators search the other app and choose one. The meeting then shows it in its
+header and details with a link, the exported minutes have its name, and the search of the meetings finds it. Each works
+without the other. Project Management and Customer Management have not been released yet; customers can be chosen already
+from Quotation Calculator and Contract Reminder.
+
+- **What is kept.** The app, the id, the name and the link, and of a customer the business ID. Changes made later in
+  the other app do not change the meeting; choose the record again to get them. A copy of the meeting keeps both.
+- **What the other app says now.** Only the ids and the words of the search go from the browser to this app's server,
+  which asks the app again and takes the name and the link from its answer.
+- **The person's own rights, failures stay local.** The apps are asked in parallel with the person's own access token, each
+  with a time limit of 5 seconds. One that is not reachable is named, and the others can be used. Editors see here the
+  projects and customers they see there, but the name in a meeting is shown to everyone who can open the meeting.
+- **Untrusted answers.** They are checked like those of [agenda topics](#agenda-topics-from-other-apps), and a link to
+  another address than the app's own is left out.
+- **Links back.** Customer Management can show a customer's meetings: those that refer to it, and those whose customer has the
+  same business ID. Project Management does not show meetings.
+- **Milestones as topics.** With its address in `SUITE_AGENDA_URLS`, the agenda items of Project Management can be added
+  as topics like those of the other apps.
+- **Removing.** An editor can remove the project and the customer also when the setting is no longer there.
+
 ## Architecture
 
 ```mermaid
@@ -615,12 +646,12 @@ and the server's current date, not stored.
 ## Security
 
 - Single sign-on uses the authorization code flow with PKCE, `state` and `nonce`; ID tokens are checked for their
-  signature, issuer, audience, expiry and nonce. The suite endpoints (summary, feed, agenda, notifications, demo data,
-  export and import) accept only signed access tokens for the app's client. Users created by single sign-on have no
+  signature, issuer, audience, expiry and nonce. The suite endpoints (summary, feed, agenda, notifications, customer
+  records, demo data, export and import) accept only signed access tokens for the app's client. Users created by single sign-on have no
   usable password.
 - Starting single sign-on and its callback (120 requests a minute), each suite endpoint (600 a minute) and the suite
   bar's routes (600 a minute) are rate-limited per client address; too many requests get 429 with `Retry-After`.
-- With `SUITE_TASK_URLS`, `SUITE_BOOKING_URL`, `SUITE_AGENDA_URLS` or `SUITE_URL` (and single sign-on), the person's provider tokens are kept with the session, encrypted (AES-256-GCM) with a key
+- With `SUITE_TASK_URLS`, `SUITE_BOOKING_URL`, `SUITE_AGENDA_URLS`, `SUITE_PROJECTS_URL`, `SUITE_DIRECTORY_URL` or `SUITE_URL` (and single sign-on), the person's provider tokens are kept with the session, encrypted (AES-256-GCM) with a key
   derived from the session cookie's token, so a copy of the database alone does not reveal them. They never reach
   the browser or the logs and are deleted with the session.
 - Passwords are hashed with scrypt (N=2¹⁷, r=8, p=1) and a random salt; minimum length 10 characters.
