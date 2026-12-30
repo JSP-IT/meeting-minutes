@@ -26,6 +26,8 @@ import { SuiteBar } from './services/suite-bar.ts';
 import { registerSuiteBarRoutes } from './routes/suite-bar.ts';
 import { SuiteAgendaTopics } from './services/suite-agenda-topics.ts';
 import { registerSuiteAgendaTopicRoutes } from './routes/suite-agenda-topics.ts';
+import { SuiteReferences } from './services/suite-references.ts';
+import { registerSuiteReferenceRoutes } from './routes/suite-references.ts';
 import { registerRouteLimits } from './route-limits.ts';
 
 export interface AppDeps {
@@ -58,7 +60,7 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
   // setting: SUITE_TASK_URLS, SUITE_BOOKING_URL, SUITE_AGENDA_URLS or SUITE_URL (the suite bar). Only then are the
   // tokens kept.
   const suiteCalls =
-    oidc && (config.suiteTaskUrls.length > 0 || config.suiteBookingUrl || config.suiteAgendaUrls.length > 0 || config.suiteInternalUrl)
+    oidc && (config.suiteTaskUrls.length > 0 || config.suiteBookingUrl || config.suiteAgendaUrls.length > 0 || config.suiteProjectsUrl || config.suiteDirectoryUrls.length > 0 || config.suiteInternalUrl)
       ? new SuiteCalls({ db, oidc, now, fetch: outboundFetch(config.isolated, deps.fetch) })
       : null;
   const ctx: AppContext = {
@@ -88,6 +90,14 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
     suiteAgendaTopics:
       suiteCalls && config.suiteAgendaUrls.length > 0
         ? new SuiteAgendaTopics({ meetings, calls: suiteCalls, urls: config.suiteAgendaUrls, publicUrl: config.publicUrl ?? '', today: () => localDate(now()) })
+        : null,
+    suiteProjects:
+      suiteCalls && config.suiteProjectsUrl
+        ? new SuiteReferences({ meetings, calls: suiteCalls, kind: 'project', urls: [config.suiteProjectsUrl], publicUrl: config.publicUrl ?? '' })
+        : null,
+    suiteCustomers:
+      suiteCalls && config.suiteDirectoryUrls.length > 0
+        ? new SuiteReferences({ meetings, calls: suiteCalls, kind: 'customer', urls: config.suiteDirectoryUrls, publicUrl: config.publicUrl ?? '' })
         : null,
   };
 
@@ -156,6 +166,7 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
   await registerSuiteBookingRoutes(app, ctx);
   await registerSuiteBarRoutes(app, ctx);
   await registerSuiteAgendaTopicRoutes(app, ctx);
+  await registerSuiteReferenceRoutes(app, ctx);
 
   app.all('/api/*', async () => {
     throw new HttpError(404, 'Not found', 'not_found');

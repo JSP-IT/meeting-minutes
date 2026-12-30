@@ -6,6 +6,18 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+### Added
+
+- **The project of a meeting**: with `SUITE_PROJECTS_URL` and single sign-on, editors choose the project in Project
+  Management that a meeting is about. The meeting shows its name with a link, also in the exported minutes, and the search
+  of the meetings finds it.
+- **The customer of a meeting**: with `SUITE_DIRECTORY_URL` and single sign-on, editors choose the customer from
+  Customer Management, Quotation Calculator or another app with a customer directory. Several addresses are separated by
+  commas, and an app that does not answer does not hide the others.
+- `GET /api/suite/customer-records` gives the meetings of a customer to Customer Management.
+- The suite's export and import keep the project and the customer. Older files are read as before.
+- Customer Management, Project Management and Invoicing have their Finnish names in Finnish.
+
 ### Security
 
 - The library that finds the files of the web pages (glob 15.0.20) is updated to a version without a known fault.

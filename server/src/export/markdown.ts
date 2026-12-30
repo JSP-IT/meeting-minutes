@@ -30,6 +30,8 @@ export function meetingToMarkdown(m: MeetingDetail, lang: Lang, organizationName
   const time = formatTimeRange(m.startTime, m.endTime);
   if (time) out.push(`| **${L.time}** | ${time} |`);
   if (m.location) out.push(`| **${L.location}** | ${cell(m.location)} |`);
+  if (m.project) out.push(`| **${L.project}** | ${cell(m.project.name)} |`);
+  if (m.customer) out.push(`| **${L.customer}** | ${cell(m.customer.name)} |`);
   out.push(`| **${L.status}** | ${L.meetingStatus[m.status]}${m.archivedAt ? ` (${L.archived})` : ''} |`, '');
 
   if (m.description) out.push(`## ${L.purpose}`, '', block(m.description), '');

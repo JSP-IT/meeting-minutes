@@ -113,6 +113,10 @@ export async function registerAuthRoutes(app: FastifyInstance, ctx: AppContext):
       suiteBar: ctx.suiteBar !== null,
       // "Add from other apps" on the agenda is available (SUITE_AGENDA_URLS with single sign-on).
       suiteAgenda: ctx.suiteAgendaTopics !== null,
+      // A project from Project Management can be chosen for a meeting (SUITE_PROJECTS_URL with single sign-on).
+      suiteProjects: ctx.suiteProjects !== null,
+      // A customer from a customer directory can be chosen for a meeting (SUITE_DIRECTORY_URL with single sign-on).
+      suiteCustomers: ctx.suiteCustomers !== null,
       canChangePassword: req.user ? canChangePassword(req.user.id) : undefined,
       // Administrators see on every page that the app is in isolated mode.
       ...(ctx.config.isolated && req.user?.role === 'admin' ? { isolated: true } : {}),

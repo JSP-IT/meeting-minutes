@@ -46,6 +46,16 @@ export interface Config {
    * sign-on is off: the feature is then hidden.
    */
   suiteAgendaUrls: string[];
+  /**
+   * Internal base URL (without a trailing slash) of Project Management, whose projects a meeting can be about
+   * (`SUITE_PROJECTS_URL`). Null when not set or when single sign-on is off: the feature is then hidden.
+   */
+  suiteProjectsUrl: string | null;
+  /**
+   * Internal base URLs (without a trailing slash) of the Business Suite apps whose customers a meeting can be about
+   * (`SUITE_DIRECTORY_URL`, one or more). Empty when not set or when single sign-on is off: the feature is then hidden.
+   */
+  suiteDirectoryUrls: string[];
   /** ISOLATED_MODE: no connections to other servers at all, whatever the other settings say. */
   isolated: boolean;
   /** Names of the settings that isolated mode ignores. */
@@ -153,11 +163,13 @@ const OUTBOUND_SETTINGS = [
   'SUITE_TASK_URLS',
   'SUITE_BOOKING_URL',
   'SUITE_AGENDA_URLS',
+  'SUITE_PROJECTS_URL',
+  'SUITE_DIRECTORY_URL',
 ];
 
 type Connections = Pick<
   Config,
-  'publicUrl' | 'oidc' | 'localLogin' | 'suiteUrl' | 'suiteInternalUrl' | 'suiteTaskUrls' | 'suiteBookingUrl' | 'suiteAgendaUrls' | 'isolated' | 'ignoredSettings'
+  'publicUrl' | 'oidc' | 'localLogin' | 'suiteUrl' | 'suiteInternalUrl' | 'suiteTaskUrls' | 'suiteBookingUrl' | 'suiteAgendaUrls' | 'suiteProjectsUrl' | 'suiteDirectoryUrls' | 'isolated' | 'ignoredSettings'
 >;
 
 /** ISOLATED_MODE. A typing error stops the start: it must not leave an installation connecting out. */
@@ -173,7 +185,7 @@ function loadSso(env: NodeJS.ProcessEnv): Connections {
     // Passwords are the only way in, so AUTH_LOCAL_LOGIN=false does not count either.
     const ignoredSettings = OUTBOUND_SETTINGS.filter((name) => env[name]?.trim());
     if (!bool(env.AUTH_LOCAL_LOGIN, true)) ignoredSettings.push('AUTH_LOCAL_LOGIN');
-    return { publicUrl: null, oidc: null, localLogin: true, suiteUrl: null, suiteInternalUrl: null, suiteTaskUrls: [], suiteBookingUrl: null, suiteAgendaUrls: [], isolated: true, ignoredSettings };
+    return { publicUrl: null, oidc: null, localLogin: true, suiteUrl: null, suiteInternalUrl: null, suiteTaskUrls: [], suiteBookingUrl: null, suiteAgendaUrls: [], suiteProjectsUrl: null, suiteDirectoryUrls: [], isolated: true, ignoredSettings };
   }
   const errors: string[] = [];
   const publicUrl = baseUrl('PUBLIC_URL', env.PUBLIC_URL, errors);
@@ -185,6 +197,8 @@ function loadSso(env: NodeJS.ProcessEnv): Connections {
   const suiteTaskUrls = baseUrls('SUITE_TASK_URLS', env.SUITE_TASK_URLS, errors);
   const suiteBookingUrl = baseUrl('SUITE_BOOKING_URL', env.SUITE_BOOKING_URL, errors);
   const suiteAgendaUrls = agendaUrls(env.SUITE_AGENDA_URLS, publicUrl, errors);
+  const suiteProjectsUrl = baseUrl('SUITE_PROJECTS_URL', env.SUITE_PROJECTS_URL, errors);
+  const suiteDirectoryUrls = baseUrls('SUITE_DIRECTORY_URL', env.SUITE_DIRECTORY_URL, errors);
   let oidc: OidcConfig | null = null;
   if (issuer) {
     if (!publicUrl) errors.push('PUBLIC_URL is required with OIDC_ISSUER: the sign-in redirect address is built from it');
@@ -211,6 +225,8 @@ function loadSso(env: NodeJS.ProcessEnv): Connections {
     suiteTaskUrls: oidc ? suiteTaskUrls : [],
     suiteBookingUrl: oidc ? suiteBookingUrl : null,
     suiteAgendaUrls: oidc ? suiteAgendaUrls : [],
+    suiteProjectsUrl: oidc ? suiteProjectsUrl : null,
+    suiteDirectoryUrls: oidc ? suiteDirectoryUrls : [],
     isolated: false,
     ignoredSettings: [],
   };

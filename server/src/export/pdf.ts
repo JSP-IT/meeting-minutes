@@ -52,6 +52,8 @@ export function meetingToPdf(m: MeetingDetail, lang: Lang, organizationName: str
   const t = formatTimeRange(m.startTime, m.endTime);
   if (t) facts.push([L.time, t]);
   if (m.location) facts.push([L.location, safe(m.location)]);
+  if (m.project) facts.push([L.project, safe(m.project.name)]);
+  if (m.customer) facts.push([L.customer, safe(m.customer.name)]);
   facts.push([L.status, L.meetingStatus[m.status] + (m.archivedAt ? ` (${L.archived})` : '')]);
   const factsTop = doc.y;
   const rowH = 18;

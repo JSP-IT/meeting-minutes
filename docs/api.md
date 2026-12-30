@@ -295,7 +295,7 @@ otherwise).
 |---|---|
 | `templates` | `id`, `name`, `description`, `defaultTitle`, `defaultLocation`, `durationMinutes`, `createdAt`, `updatedAt` |
 | `templateAgendaItems` | `id`, `templateId`, `position`, `title`, `durationMinutes` |
-| `meetings` | `id`, `title`, `meetingDate`, `startTime`, `endTime`, `location`, `description`, `notes`, `status`, `archivedAt`, `templateId`, `createdBy`, `createdAt`, `updatedAt` |
+| `meetings` | `id`, `title`, `meetingDate`, `startTime`, `endTime`, `location`, `description`, `notes`, `status`, `archivedAt`, `templateId`, `createdBy`, `createdAt`, `updatedAt`, `projectApp`, `projectId`, `projectName`, `projectUrl`, `customerApp`, `customerId`, `customerName`, `customerBusinessId`, `customerUrl`: the project and customer fields are `""` when there is none (see [The project and the customer of a meeting](#the-project-and-the-customer-of-a-meeting)); a document from version 0.11.0 or earlier has none of them |
 | `participants` | `id`, `meetingId`, `position`, `name`, `email`, `role`, `attendance`, `user` |
 | `agendaItems` | `id`, `meetingId`, `position`, `title`, `presenter`, `durationMinutes`, `notes`, `sourceApp`, `sourceAppName`, `sourceItemId`, `sourceUrl`: the source fields are `""` for a topic not taken from another app (see [Agenda topics](#agenda-topics-from-other-apps)); a document from version 0.8.0 or earlier has none of them |
 | `decisions` | `id`, `meetingId`, `agendaItemId`, `position`, `text`, `createdAt` |
@@ -354,7 +354,8 @@ import.
   role.
 - Records keep their ids; new records get ids after them. The organization name is replaced by the imported one.
 - `urlRewrites` change the start of the stored addresses of other apps: the task addresses (`taskUrl`) of action
-  items sent to other apps and the room booking addresses (`bookingUrl`). A leading `from` is replaced with `to`, the
+  items sent to other apps, the room booking addresses (`bookingUrl`), the links of agenda topics (`sourceUrl`) and those of
+  the meetings' projects and customers (`projectUrl`, `customerUrl`). A leading `from` is replaced with `to`, the
   longest `from` first. Other text, such as links in the minutes, is left alone.
 - The import sends nothing: the app has no email, reminders or webhooks, and it does not send action items or room
   bookings to other apps again.
@@ -377,10 +378,10 @@ Response `200`:
 | GET | `/api/dashboard` | V | Upcoming meetings, action statistics, overdue and own action items, recent decisions. |
 | GET | `/api/meetings` | V | Query: `q`, `status` (`any`/`planned`/`held`/`cancelled`), `from`, `to` (YYYY-MM-DD), `archived` (`exclude`/`include`/`only`), `page`, `pageSize` (≤ 100). Returns `{ items, total }`. |
 | POST | `/api/meetings` | E | `{ title, meetingDate, startTime?, endTime?, location?, description?, notes?, status?, templateId? }`. A template copies its agenda. |
-| GET | `/api/meetings/:id` | V | Meeting with `agenda`, `participants`, `decisions`, `actions` and `roomBooking` (see "Meeting rooms from Office Booking"). |
+| GET | `/api/meetings/:id` | V | Meeting with `agenda`, `participants`, `decisions`, `actions`, `roomBooking` (see "Meeting rooms from Office Booking"), and `project` and `customer` (see "The project and the customer of a meeting"). |
 | PUT | `/api/meetings/:id` | E | Same fields as create (without `templateId`). A room booking follows the change. |
 | DELETE | `/api/meetings/:id` | A | Deletes the meeting and everything in it. `204`, or `200 { "roomBookingKept": { "url" } }` when its room booking could not be cancelled in Office Booking. |
-| POST | `/api/meetings/:id/duplicate` | E | `{ meetingDate? }`. Copies details, agenda and participants. |
+| POST | `/api/meetings/:id/duplicate` | E | `{ meetingDate? }`. Copies details, project and customer, agenda and participants. |
 | POST | `/api/meetings/:id/archive` | E | Archives. |
 | POST | `/api/meetings/:id/unarchive` | E | Restores. |
 | PUT | `/api/meetings/:id/agenda` | E | `{ items: [{ id?, title, presenter?, durationMinutes?, notes? }] }` |
@@ -611,6 +612,65 @@ A topic from another app is an ordinary agenda item with its title, and `source`
 url }` (`url` `""` when there is no link); other topics have `source` `null`. A meeting has the same item at most once
 (the app and the item's id). Editing the agenda keeps a topic's source (`PUT /api/meetings/:id/agenda` takes no
 `source`), duplicating a meeting copies it, and the export keeps it. The item's date and detail are not stored.
+
+## The project and the customer of a meeting
+
+With `SUITE_PROJECTS_URL` (Project Management) or `SUITE_DIRECTORY_URL` (one or more apps with a customer directory) and
+single sign-on set, editors can choose what a meeting is about. Without them the `options` and `PUT` routes answer `404`,
+and `suiteProjects` and `suiteCustomers` in `/api/auth/status` are `false`. Each works without the other.
+
+| Method | Path | Role | Description |
+|---|---|---|---|
+| GET | `/api/meetings/:id/project/options` | E | `?q=` (at most 100 characters): the projects that match, at most 20. |
+| PUT | `/api/meetings/:id/project` | E | `{ app, id, q? }`: makes the project found with the search `q` the meeting's project. |
+| DELETE | `/api/meetings/:id/project` | E | Removes the project from the meeting. Asks no other app. |
+| GET, PUT, DELETE | `/api/meetings/:id/customer/options`, `/api/meetings/:id/customer` | E | The same for the customer; at most 20 from each app. |
+
+The server asks `GET /api/suite/projects` or `GET /api/suite/directory` with `q` and `limit` and the person's own access
+token, all the apps in parallel, with a time limit of 5 seconds each. `options` answers:
+
+```json
+{
+  "signIn": false,
+  "sources": [
+    {
+      "app": "project-management", "name": "Project Management", "state": "ok",
+      "items": [{ "id": "project:5", "name": "Club room renovation", "detail": "P-2027-005 · Northwind Facilities Oy", "businessId": "", "url": "https://projects.example.com/projects/5" }]
+    }
+  ]
+}
+```
+
+- `signIn` and `state` work as for agenda topics above. `detail` is the code and the customer of a project, or the
+  business ID of a customer.
+- The answers are checked: `contract` 1, an app id `^[a-z0-9-]{1,40}$` (for projects `project-management`), ids
+  `^[A-Za-z0-9_.:-]{1,80}$`, a name of 1 to 200 characters, at most 50 records and 1 MB. Records that do not fit are left
+  out one by one. `url` is `""` when it is not an address of the app itself, as for agenda topics.
+- `PUT` asks the apps again and takes the name and the link from the answer. It answers `{ "state": "ok", "meeting": … }`, or
+  `{ "state": … }` with `not_found`, `sign_in`, `forbidden`, `unsupported` or `unavailable`, and then nothing changes.
+- The meeting's `project` and `customer` are `null` or `{ app, id, name, url }`. The other changes to a meeting keep them, and
+  duplicating copies them.
+
+## The meetings of a customer
+
+`GET /api/suite/customer-records?customer=<id>&businessId=<business ID>&limit=<1-50>` gives the meetings of a customer of
+Customer Management, for the customer's page there. It takes a bearer access token like the summary, any role, and is there
+only with single sign-on.
+
+```json
+{
+  "contract": 1, "app": "meeting-minutes", "name": "Meeting Minutes", "total": 1,
+  "items": [{ "id": "meeting:12", "kind": "meeting", "title": "Kick-off", "status": "held", "statusText": "Held", "date": "2026-12-14", "url": "https://meetings.example.com/meetings/12" }]
+}
+```
+
+- `customer` (required) is the id in Customer Management, such as `customer:12`. A meeting belongs to the customer when it refers to
+  this id in `customer-management`, or when its customer has the same `businessId` (optional, at most 50 characters), compared
+  without spaces and case. A name alone is never enough.
+- Newest first; `limit` is 20 by default, and `total` tells how many there are. `status` is `planned`, `held` or `cancelled`, and
+  `statusText` the same in the language of `Accept-Language`, with a note when the meeting is archived.
+- Errors are `{ error, message }` with the message in the same language: 401 `unauthorized` or `invalid_token`, 403 `forbidden`,
+  400 `validation` and 503 `unavailable`.
 
 ## Templates
 
