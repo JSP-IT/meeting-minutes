@@ -653,8 +653,8 @@ token, all the apps in parallel, with a time limit of 5 seconds each. `options` 
 
 ## The meetings of a customer
 
-`GET /api/suite/customer-records?customer=<id>&businessId=<business ID>&limit=<1-50>` gives the meetings of a customer of
-Customer Management, for the customer's page there. It takes a bearer access token like the summary, any role, and is there
+`GET /api/suite/customer-records?customer=<id>&businessId=<business ID>&refs=<app>/<id>,…&limit=<1-50>` gives the meetings of a
+customer of Customer Management, for the customer's page there. It takes a bearer access token like the summary, any role, and is there
 only with single sign-on.
 
 ```json
@@ -667,6 +667,8 @@ only with single sign-on.
 - `customer` (required) is the id in Customer Management, such as `customer:12`. A meeting belongs to the customer when it refers to
   this id in `customer-management`, or when its customer has the same `businessId` (optional, at most 50 characters), compared
   without spaces and case. A name alone is never enough.
+- `refs` (optional) tells the other records that Customer Management knows to be the same customer, as `<app>/<id>` separated by
+  commas, at most 50, such as `quotation-calculator/customer:3`. A meeting that refers to one of them belongs to the customer too.
 - Newest first; `limit` is 20 by default, and `total` tells how many there are. `status` is `planned`, `held` or `cancelled`, and
   `statusText` the same in the language of `Accept-Language`, with a note when the meeting is archived.
 - Errors are `{ error, message }` with the message in the same language: 401 `unauthorized` or `invalid_token`, 403 `forbidden`,

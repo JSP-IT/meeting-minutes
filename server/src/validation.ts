@@ -121,10 +121,18 @@ export const suiteReferenceBody = z.object({
   q: referenceSearch,
 });
 
-/** `GET /api/suite/customer-records`: a customer of Customer Management, and its business ID when it has one. */
+/**
+ * `GET /api/suite/customer-records`: a customer of Customer Management, its business ID when it has one, and the other
+ * records of the same customer as `app/id` separated by commas.
+ */
 export const suiteCustomerRecordsQuery = z.object({
   customer: z.string().regex(/^[A-Za-z0-9_.:-]{1,80}$/),
   businessId: z.string().max(50).default(''),
+  refs: z
+    .string()
+    .transform((s) => (s === '' ? [] : [...new Set(s.split(','))]))
+    .refine((refs) => refs.length <= 50 && refs.every((ref) => /^[a-z0-9-]{1,40}\/[A-Za-z0-9_.:-]{1,80}$/.test(ref)))
+    .default([]),
   limit: z.string().regex(/^\d{1,2}$/).transform(Number).pipe(z.number().min(1).max(50)).default(20),
 });
 

@@ -408,16 +408,39 @@ describe('GET /api/suite/customer-records', () => {
     expect((await ask(t, token, '?customer=customer:12&businessId=FI1234567-8')).json()).toMatchObject({ total: 1 });
   });
 
+  it('gives also the meetings of the other records of the customer', async () => {
+    const { t, ids } = await filled();
+    const token = await access();
+    const found = async (refs: string, more = '') => {
+      const res = await ask(t, token, `?customer=customer:12&refs=${refs}${more}`);
+      expect(res.statusCode, res.body).toBe(200);
+      const { total, items } = res.json() as { total: number; items: { id: string }[] };
+      expect(items, refs).toHaveLength(total);
+      return items.map((i) => Number(i.id.split(':')[1]));
+    };
+    expect(await found('')).toEqual([ids.reference]);
+    // The record in another app that the meeting refers to, and a customer that was merged into this one.
+    expect(await found('quotation-calculator/customer:12')).toEqual([ids.sameId, ids.reference]);
+    expect(await found('quotation-calculator%2Fcustomer%3A3%2Ccustomer-management%2Fcustomer%3A13')).toEqual([ids.sameName, ids.business, ids.reference]);
+    // A meeting that belongs for several reasons is there once.
+    expect(await found('quotation-calculator/customer:3,customer-management/customer:12', '&businessId=FI1234567-8')).toEqual([ids.business, ids.reference]);
+    // The same id in another app is another record.
+    expect(await found('contract-reminder/customer:3,timesheet/customer:12,customer-management/customer:3')).toEqual([ids.reference]);
+    expect(await found(Array.from({ length: 50 }, (_, i) => `timesheet/customer:${i + 1}`).join(','))).toEqual([ids.reference]);
+  });
+
   it('checks the token, the role and the query', async () => {
     const t = await makeReferenceApp();
-    const missing = await ask(t, null, '?customer=customer:12');
+    const missing = await ask(t, null, '?customer=customer:12&refs=quotation-calculator/customer:3');
     expect([missing.statusCode, missing.json().error, missing.headers['www-authenticate']]).toEqual([401, 'unauthorized', 'Bearer']);
     const bad = await ask(t, 'not.a.token', '?customer=customer:12', 'fi');
     expect([bad.statusCode, bad.json()]).toEqual([401, { error: 'invalid_token', message: 'Kirjaudu uudelleen: käyttöoikeustunnus ei kelpaa.' }]);
     const none = await ask(t, await access('supervisor'), '?customer=customer:12');
     expect([none.statusCode, none.json().error]).toEqual([403, 'forbidden']);
     const token = await access();
-    for (const query of ['', '?customer=', '?customer=not%20an%20id', '?customer=a&customer=b', '?customer=a&limit=0', '?customer=a&limit=51', '?customer=a&limit=x', `?customer=a&businessId=${'1'.repeat(51)}`]) {
+    const many = Array.from({ length: 51 }, (_, i) => `timesheet/customer:${i + 1}`).join(',');
+    const badRefs = ['customer:3', 'timesheet/', '/customer:3', 'Timesheet/customer:3', 'timesheet/customer%203', 'timesheet/customer:3/4', 'timesheet/customer:3%0A', 'timesheet/customer:3,', many, 'a/b&refs=a/c'];
+    for (const query of ['', '?customer=', '?customer=not%20an%20id', '?customer=a&customer=b', '?customer=a&limit=0', '?customer=a&limit=51', '?customer=a&limit=x', `?customer=a&businessId=${'1'.repeat(51)}`, ...badRefs.map((refs) => `?customer=a&refs=${refs}`)]) {
       const res = await ask(t, token, query);
       expect([res.statusCode, res.json().error], query).toEqual([400, 'validation']);
     }
