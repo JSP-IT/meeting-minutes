@@ -44,14 +44,14 @@ const PROBLEMS: Record<Lang, Record<string, string>> = {
     invalid_token: 'Sign in again: the access token is not valid.',
     forbidden: 'You do not have access to Meeting Minutes. Ask your administrator.',
     unavailable: 'The sign-in service is not reachable right now. Please try again in a moment.',
-    validation: 'Give the customer (customer), at most 50 characters of the business ID (businessId) and a limit from 1 to 50.',
+    validation: 'Give the customer (customer), at most 50 characters of the business ID (businessId), at most 50 other records of the customer as app/id (refs) and a limit from 1 to 50.',
   },
   fi: {
     unauthenticated: 'Kirjaudu sisään: pyynnössä ei ole käyttöoikeustunnusta.',
     invalid_token: 'Kirjaudu uudelleen: käyttöoikeustunnus ei kelpaa.',
     forbidden: 'Sinulla ei ole pääsyä Kokousmuistioon. Kysy ylläpitäjältä.',
     unavailable: 'Kirjautumispalveluun ei juuri nyt saada yhteyttä. Yritä hetken päästä uudelleen.',
-    validation: 'Anna asiakas (customer), enintään 50 merkkiä Y-tunnusta (businessId) ja määrä 1–50 (limit).',
+    validation: 'Anna asiakas (customer), enintään 50 merkkiä Y-tunnusta (businessId), enintään 50 asiakkaan muuta tietuetta muodossa sovellus/tunniste (refs) ja määrä 1–50 (limit).',
   },
 };
 
@@ -270,7 +270,7 @@ export async function registerSsoRoutes(app: FastifyInstance, ctx: AppContext): 
   });
 
   /**
-   * The meetings of a customer, for the customer's page in Customer Management: `?customer=<id there>&businessId=&limit=`.
+   * The meetings of a customer, for the customer's page in Customer Management: `?customer=<id there>&businessId=&refs=&limit=`.
    * Every role sees every meeting here as in the app. Newest first; `total` tells how many there are.
    */
   app.get('/api/suite/customer-records', suite, async (req, reply) => {
@@ -278,7 +278,7 @@ export async function registerSsoRoutes(app: FastifyInstance, ctx: AppContext): 
     if (!person) return reply;
     const q = suiteCustomerRecordsQuery.safeParse(req.query);
     if (!q.success) return reply.status(400).send({ error: 'validation', message: PROBLEMS[person.lang].validation });
-    const { total, items } = ctx.meetings.customerMeetings(q.data.customer, q.data.businessId, q.data.limit);
+    const { total, items } = ctx.meetings.customerMeetings(q.data.customer, q.data.businessId, q.data.refs, q.data.limit);
     const L = labels(person.lang);
     return {
       contract: 1,

@@ -602,10 +602,10 @@ export class MeetingService {
 
   /**
    * The meetings of a customer of Customer Management, newest first, at most `limit`, and how many there are: those that
-   * refer to the customer `customerId` there, and those whose customer has the same business ID without spaces and case. A
-   * name alone is never enough.
+   * refer to the customer `customerId` there or to one of the customer's other records in `refs` (`app/id`), and those whose
+   * customer has the same business ID without spaces and case. A name alone is never enough.
    */
-  customerMeetings(customerId: string, businessId: string, limit: number): { total: number; items: CustomerMeetingRow[] } {
+  customerMeetings(customerId: string, businessId: string, refs: string[], limit: number): { total: number; items: CustomerMeetingRow[] } {
     const key = (v: string) => v.replace(/\s+/g, '').toLowerCase();
     const wanted = key(businessId);
     const spellings = wanted
@@ -613,9 +613,9 @@ export class MeetingService {
           .map((r) => r.v)
           .filter((v) => key(v) === wanted)
       : [];
-    const where = `((m.customer_app = 'customer-management' AND m.customer_id = ?)
-      OR (m.customer_id <> '' AND m.customer_business_id IN (SELECT value FROM json_each(?))))`;
-    const params = [customerId, JSON.stringify(spellings)];
+    const where = `(m.customer_id <> '' AND (m.customer_app || '/' || m.customer_id IN (SELECT value FROM json_each(?))
+      OR m.customer_business_id IN (SELECT value FROM json_each(?))))`;
+    const params = [JSON.stringify([`customer-management/${customerId}`, ...refs]), JSON.stringify(spellings)];
     const { total } = this.db.prepare(`SELECT COUNT(*) AS total FROM meetings m WHERE ${where}`).get(...params) as { total: number };
     const items = this.db
       .prepare(

@@ -14,7 +14,8 @@ All notable changes to this project are documented in this file. The format is b
 - **The customer of a meeting**: with `SUITE_DIRECTORY_URL` and single sign-on, editors choose the customer from
   Customer Management, Quotation Calculator or another app with a customer directory. Several addresses are separated by
   commas, and an app that does not answer does not hide the others.
-- `GET /api/suite/customer-records` gives the meetings of a customer to Customer Management.
+- `GET /api/suite/customer-records` gives the meetings of a customer to Customer Management, also those that refer to the
+  same customer in another app.
 - The suite's export and import keep the project and the customer. Older files are read as before.
 - Customer Management, Project Management and Invoicing have their Finnish names in Finnish.
 
