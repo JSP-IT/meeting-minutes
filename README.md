@@ -21,7 +21,7 @@ Everything runs on your own server with a single SQLite file. No external AI ser
 
 ![Dashboard with upcoming meetings, open and overdue action items and recent decisions](docs/screenshots/dashboard.png)
 
-> **Status: v0.12.0.** A meeting can have a project of Project Management and a customer of Customer Management or another app. A new action item never gets the task of a deleted one. Version 0.10.2 showed the new suite apps Staff Manager and Timesheet by their names. Version 0.10.1 made the English sample data English throughout. Version 0.10.0 added Finnish sample data (`seed-cli --lang fi`) and named the other suite apps by their English product names in every language, and 0.9.0 added agenda topics from the other suite apps' upcoming items: contract deadlines, document renewals, loans, handover follow-ups, checklist deadlines and bookings. Version 0.8.0 told the suite dashboard's notification bell about the person's action items that are due soon or late and about tasks done in other apps, and showed the suite's bell and the administrators' messages in the app, 0.7.0 added booking a meeting room from Office Booking for a meeting and following the status of action items sent as tasks to other apps, 0.6.0 moving with all its data to another [Business Suite](https://github.com/JSP-IT/jsp-business-suite) installation, 0.5.0 sending action items as tasks to Business Checklists and Employee Onboarding, 0.4.0 removable demo data and the person's agenda over a range of days, 0.3.0 the suite dashboard's feed, and 0.2.0 single sign-on (OpenID Connect) and the suite integration. See the [changelog](CHANGELOG.md).
+> **Status: v0.13.0.** Draft minutes that AI Workflow Toolkit has saved in a file become a meeting when a person has checked them. Version 0.12.0 added the project and the customer: a meeting can have a project of Project Management and a customer of Customer Management or another app. A new action item never gets the task of a deleted one. Version 0.10.2 showed the new suite apps Staff Manager and Timesheet by their names. Version 0.10.1 made the English sample data English throughout. Version 0.10.0 added Finnish sample data (`seed-cli --lang fi`) and named the other suite apps by their English product names in every language, and 0.9.0 added agenda topics from the other suite apps' upcoming items: contract deadlines, document renewals, loans, handover follow-ups, checklist deadlines and bookings. Version 0.8.0 told the suite dashboard's notification bell about the person's action items that are due soon or late and about tasks done in other apps, and showed the suite's bell and the administrators' messages in the app, 0.7.0 added booking a meeting room from Office Booking for a meeting and following the status of action items sent as tasks to other apps, 0.6.0 moving with all its data to another [Business Suite](https://github.com/JSP-IT/jsp-business-suite) installation, 0.5.0 sending action items as tasks to Business Checklists and Employee Onboarding, 0.4.0 removable demo data and the person's agenda over a range of days, 0.3.0 the suite dashboard's feed, and 0.2.0 single sign-on (OpenID Connect) and the suite integration. See the [changelog](CHANGELOG.md).
 
 ## Contents
 
@@ -86,6 +86,8 @@ Everything runs on your own server with a single SQLite file. No external AI ser
 | New meeting from a template | Templates (dark theme, Finnish) |
 | ![Project and customer of a meeting below its details, with links to the other apps](docs/screenshots/meeting-references.png) | ![Dialog that lists projects of Project Management to choose from](docs/screenshots/choose-project.png) |
 | Project and customer of a meeting (with Business Suite) | Choosing the project (with Business Suite) |
+| ![Draft minutes from a file, with fields for correcting them](docs/screenshots/import-minutes.png) | ![A name of the draft, with a proposal to connect it to a person with the same name](docs/screenshots/import-minutes-people.png) |
+| Importing draft minutes of AI Workflow Toolkit | Connecting the names to people |
 | ![Dashboard in dark theme, Finnish](docs/screenshots/dashboard-dark-fi.png) | ![Action items on a phone](docs/screenshots/mobile-actions.png) |
 | Dashboard (dark theme, Finnish) | Mobile |
 
@@ -103,7 +105,7 @@ Open <http://localhost:3000>. On the first visit the app asks you to create the 
 The database lives in the `meeting-minutes-data` volume.
 
 Ready-made images for `linux/amd64` and `linux/arm64` are published with each release as
-`ghcr.io/jsp-it/meeting-minutes:<version>` (for example `0.12.0`, or `0.12` for the latest 0.12 release).
+`ghcr.io/jsp-it/meeting-minutes:<version>` (for example `0.13.0`, or `0.13` for the latest 0.13 release).
 
 To try it with sample data instead (three demo users, templates and meetings), load it before creating any
 account (`--lang fi` loads the Finnish version):
@@ -127,7 +129,7 @@ Download `meeting-minutes-vX.Y.Z.tar.gz` from [Releases](https://github.com/JSP-
 it against `SHA256SUMS`, then:
 
 ```bash
-tar xzf meeting-minutes-v0.12.0.tar.gz && cd meeting-minutes-v0.12.0
+tar xzf meeting-minutes-v0.13.0.tar.gz && cd meeting-minutes-v0.13.0
 npm ci --omit=dev --workspace=server
 cd server && NODE_ENV=production COOKIE_SECURE=false node dist/index.js
 ```

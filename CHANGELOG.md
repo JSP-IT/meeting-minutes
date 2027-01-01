@@ -6,6 +6,8 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+## [0.13.0] - 2027-01-01
+
 ### Added
 
 - **A meeting from draft minutes**: *Meetings → Import a draft* reads a file of draft minutes that AI Workflow Toolkit has
@@ -14,6 +16,10 @@ All notable changes to this project are documented in this file. The format is b
   nobody is connected without your choice. A draft becomes a meeting only once. No message is sent to anyone. The file is
   described in [docs/minutes-draft.md](docs/minutes-draft.md).
 - The suite's export and import keep which draft a meeting was made from. Older files are read as before.
+
+### Fixed
+
+- `npm run seed -- --lang fi` gives the Finnish sample data again: npm took the option for itself.
 
 ## [0.12.0] - 2027-01-01
 
@@ -315,7 +321,8 @@ First release.
 - Unit, integration and component tests; GitHub Actions CI with lint, type check, tests, build, license check,
   dependency audit and Docker smoke test; tag-triggered release workflow.
 
-[Unreleased]: https://github.com/JSP-IT/meeting-minutes/compare/v0.12.0...HEAD
+[Unreleased]: https://github.com/JSP-IT/meeting-minutes/compare/v0.13.0...HEAD
+[0.13.0]: https://github.com/JSP-IT/meeting-minutes/compare/v0.12.0...v0.13.0
 [0.12.0]: https://github.com/JSP-IT/meeting-minutes/compare/v0.11.0...v0.12.0
 [0.11.0]: https://github.com/JSP-IT/meeting-minutes/compare/v0.10.3...v0.11.0
 [0.10.3]: https://github.com/JSP-IT/meeting-minutes/compare/v0.10.2...v0.10.3

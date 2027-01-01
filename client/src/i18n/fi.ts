@@ -144,7 +144,7 @@ export const fi: Messages = {
 
   'importMinutes.link': 'Tuo luonnos',
   'importMinutes.title': 'Tuo pöytäkirjan luonnos',
-  'importMinutes.subtitle': 'Tee kokous tiedostosta, johon AI Workflow Toolkit on tallentanut pöytäkirjan luonnoksen.',
+  'importMinutes.subtitle': 'Tee kokous tiedostosta, johon Tekoälytyönkulut-sovellus on tallentanut pöytäkirjan luonnoksen.',
   'importMinutes.file': 'Tiedosto',
   'importMinutes.choose': 'Luonnostiedosto',
   'importMinutes.fileHint': 'JSON-tiedosto, enintään 1 Mt. Valinta vain näyttää tiedoston sisällön. Mitään ei tallenneta ennen kuin painat sivun lopussa olevaa painiketta.',
@@ -171,10 +171,10 @@ export const fi: Messages = {
   'importMinutes.needDate': 'Valitse ensin kokouksen päivä.',
   'importMinutes.create': 'Luo kokous',
   'importMinutes.error.tooLarge': 'Tiedosto on suurempi kuin 1 Mt.',
-  'importMinutes.error.unreadable': 'Tiedostoa ei voitu lukea. Valitse tiedosto, jonka AI Workflow Toolkit tallensi.',
-  'importMinutes.error.format': 'Tämä ei ole AI Workflow Toolkitin pöytäkirjaluonnos.',
-  'importMinutes.error.version': 'Tiedosto on uudemmasta AI Workflow Toolkitin versiosta. Päivitä ensin tämä sovellus.',
-  'importMinutes.error.invalid': 'Tiedosto on vioittunut. Tallenna se uudelleen AI Workflow Toolkitissa.',
+  'importMinutes.error.unreadable': 'Tiedostoa ei voitu lukea. Valitse tiedosto, jonka Tekoälytyönkulut-sovellus tallensi.',
+  'importMinutes.error.format': 'Tämä ei ole Tekoälytyönkulut-sovelluksen pöytäkirjaluonnos.',
+  'importMinutes.error.version': 'Tiedosto on uudemmasta Tekoälytyönkulut-sovelluksen versiosta. Päivitä ensin tämä sovellus.',
+  'importMinutes.error.invalid': 'Tiedosto on vioittunut. Tallenna se uudelleen Tekoälytyönkulut-sovelluksessa.',
   'importMinutes.error.draft': 'Tiedostossa on jotain vikaa, joten siitä ei luettu mitään. {detail}',
   'importMinutes.error.already': 'Joku ehti tuoda saman luonnoksen. Mitään ei tehty uudelleen.',
 
