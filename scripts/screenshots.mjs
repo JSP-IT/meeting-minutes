@@ -9,6 +9,9 @@
 //   node scripts/screenshots.mjs http://localhost:3000                         English set only
 //   node scripts/screenshots.mjs --lang fi http://localhost:3001               Finnish set only
 // Uses an installed Chrome or Edge through playwright-core (set BROWSER_CHANNEL=chrome|msedge).
+// The project and the customer of a meeting come from other Business Suite apps, which the instances here do not have.
+// For those two pictures the browser gets invented answers in place of theirs (fakeReferences); the instance's own data
+// does not change, and everything else in the pictures is the app itself.
 // SCREENSHOT_NOW=2026-12-04T12:00 pins the browser's clock, to retake a set for the date the servers' sample data
 // was loaded and served for.
 import { chromium } from 'playwright-core';
@@ -31,6 +34,50 @@ const TEXT = {
   fi: { steering: 'Ohjausryhmä' },
 };
 
+// Invented projects and customer, in the form that this app's server gives them (ReferenceOptions in client/src/api/types.ts).
+const REFERENCES = {
+  en: {
+    projects: [
+      ['P-2026-003', 'Cleaning contract of Kauppakeskus Pohjola'],
+      ['P-2026-004', 'Window cleaning in June'],
+      ['P-2026-005', 'New cleaning plan for the food court'],
+    ],
+    appName: 'Project Management',
+  },
+  fi: {
+    projects: [
+      ['P-2026-003', 'Kauppakeskus Pohjolan siivoussopimus'],
+      ['P-2026-004', 'Kesäkuun ikkunanpesu'],
+      ['P-2026-005', 'Ravintola-alueen uusi siivoussuunnitelma'],
+    ],
+    appName: 'Projektinhallinta',
+  },
+};
+const CUSTOMER = 'Kauppakeskus Pohjola';
+
+/** Answers for the other apps: turns the two features on and gives the meeting `id` a project and a customer. */
+async function fakeReferences(page, lang, id) {
+  const { projects, appName } = REFERENCES[lang];
+  const items = projects.map(([code, name], i) => ({
+    id: `project:${i + 3}`,
+    name,
+    detail: `${code} · ${CUSTOMER}`,
+    businessId: '',
+    url: `https://projects.example.com/projects/${i + 3}`,
+  }));
+  const project = { app: 'project-management', id: items[0].id, name: items[0].name, url: items[0].url };
+  const customer = { app: 'customer-management', id: 'customer:1', name: CUSTOMER, url: 'https://customers.example.com/customers/1' };
+  const add = (fields) => async (route) => {
+    const response = await route.fetch();
+    await route.fulfill({ response, json: { ...(await response.json()), ...fields } });
+  };
+  await page.route('**/api/auth/status', add({ suiteProjects: true, suiteCustomers: true }));
+  await page.route(`**/api/meetings/${id}`, add({ project, customer }));
+  await page.route(`**/api/meetings/${id}/project/options?*`, (route) =>
+    route.fulfill({ json: { signIn: false, sources: [{ app: 'project-management', name: appName, state: 'ok', items }] } }),
+  );
+}
+
 for (const { lang, base } of sets) await takeSet(lang, base);
 
 async function takeSet(lang, base) {
@@ -39,8 +86,13 @@ async function takeSet(lang, base) {
   const out = lang === 'en' ? root : new URL(`${lang}/`, root);
   mkdirSync(out, { recursive: true });
   const browserLocale = lang === 'fi' ? 'fi-FI' : 'en-GB';
-  // --lang sets the language of native date and time inputs, which ignore the context locale in some browsers.
-  const browser = await chromium.launch({ channel: process.env.BROWSER_CHANNEL ?? 'msedge', args: [`--lang=${browserLocale}`] });
+  // --lang sets the language of native date and time inputs, which ignore the context locale in some browsers. On Linux
+  // Chrome takes it from LANGUAGE instead.
+  const browser = await chromium.launch({
+    channel: process.env.BROWSER_CHANNEL ?? 'msedge',
+    args: [`--lang=${browserLocale}`],
+    env: { ...process.env, LANGUAGE: browserLocale.replace('-', '_') },
+  });
   const newContext = async (options) => {
     const context = await browser.newContext(options);
     if (process.env.SCREENSHOT_NOW) await context.clock.setFixedTime(new Date(process.env.SCREENSHOT_NOW));
@@ -74,6 +126,10 @@ async function takeSet(lang, base) {
   async function shot(page, name, path, dir = out) {
     await page.goto(base + path);
     await page.waitForLoadState('networkidle');
+    await save(page, name, dir);
+  }
+
+  async function save(page, name, dir = out) {
     await page.waitForTimeout(250);
     await page.screenshot({ path: new URL(`${name}.png`, dir).pathname.replace(/^\/([A-Za-z]:)/, '$1') });
     console.log(`saved ${dir === root ? '' : `${lang}/`}${name}.png`);
@@ -104,6 +160,18 @@ async function takeSet(lang, base) {
     await shot(page, 'meeting-actions', `/meetings/${firstHeld}?tab=actions`);
     await shot(page, 'action-items', '/actions');
     await shot(page, 'new-meeting', '/meetings/new');
+
+    await fakeReferences(page, lang, firstHeld);
+    await page.goto(`${base}/meetings/${firstHeld}?tab=details`);
+    const choose = page.getByRole('button', { name: /^(Change|Vaihda)\s*: (Project|Projekti)$/ });
+    await choose.waitFor();
+    await page.waitForLoadState('networkidle');
+    // The project and the customer are below the details: scroll past the meeting's title, so that no row of the form is cut at the top.
+    await page.getByLabel(/^(Date|Päivämäärä)$/).evaluate((el) => globalThis.scrollTo(0, globalThis.scrollY + el.getBoundingClientRect().top - 48));
+    await save(page, 'meeting-references');
+    await choose.click();
+    await page.locator('.reference-results').waitFor();
+    await save(page, 'choose-project');
     await context.close();
   }
 
