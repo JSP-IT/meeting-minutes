@@ -323,3 +323,19 @@ export interface ManagedUser extends User {
   disabled: boolean;
   createdAt: string;
 }
+
+/** A file of draft minutes as the server read it (docs/minutes-draft.md). Nothing has been saved. */
+export interface DraftPreview {
+  draft: {
+    title: string;
+    /** The day of the meeting, or null when the file does not tell it. */
+    date: string | null;
+    summary: string;
+    participants: string[];
+    topics: { title: string; notes: string }[];
+    decisions: string[];
+    actions: { title: string; assignee: string; dueOn: string | null }[];
+  };
+  /** The meeting that was made of the same draft earlier, or null. */
+  imported: { id: number; title: string; meetingDate: string } | null;
+}

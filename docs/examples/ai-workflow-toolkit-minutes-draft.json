@@ -1,0 +1,34 @@
+{
+  "format": "business-suite/meeting-minutes-draft",
+  "version": 1,
+  "source": "ai-workflow-toolkit",
+  "exportedAt": "2027-01-15T09:30:00Z",
+  "id": "01a2d2ae-24a3-7e3a-a608-aedf9b08b2d4",
+  "title": "Production meeting",
+  "date": "2027-01-14",
+  "summary": "The new packing line was taken into use.",
+  "participants": ["Aino Example", "Mikko Example"],
+  "topics": [
+    {
+      "title": "New packing line",
+      "notes": "It handled 1,200 parcels on the first day.\nThe label printer stopped twice."
+    },
+    {
+      "title": "Evening shift",
+      "notes": ""
+    }
+  ],
+  "decisions": ["The evening shift is decided next week."],
+  "actions": [
+    {
+      "title": "Ask for the order numbers",
+      "assignee": "Mikko Example",
+      "dueOn": "2027-01-20"
+    },
+    {
+      "title": "Call the printer's service",
+      "assignee": "",
+      "dueOn": null
+    }
+  ]
+}

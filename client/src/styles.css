@@ -1566,6 +1566,21 @@ fieldset:disabled textarea {
   flex: 1;
   min-width: 0;
 }
+.import-row {
+  display: grid;
+  gap: 12px;
+}
+.import-row p {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.import-row .field,
+.import-row > .form-grid {
+  margin-bottom: 0;
+}
+.import-row .form-grid {
+  row-gap: 12px;
+}
 .editor-item .row-tools {
   margin-top: 24px;
 }

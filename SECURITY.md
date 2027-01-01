@@ -62,6 +62,10 @@ service through a single request.
   to cross-site requests without a CORS preflight, which the server does not allow.
 - **Input validation:** all request bodies, query strings and route parameters are validated with Zod (types,
   lengths, real calendar dates, times, ids, no control characters). SQL uses bound parameters only.
+- **Imported files:** the app imports one file, the [draft minutes](docs/minutes-draft.md) of AI Workflow Toolkit, for
+  editors and administrators. The server checks the size, the number of rows and every field both in the preview and in the
+  import, and makes the whole meeting or nothing. Texts of the file are shown as plain text. A name in the
+  file is never connected to a user automatically, only by the choice of the person who imports it.
 - **Output:** React escapes all text; the Markdown export escapes Markdown and HTML syntax in user text. A strict
   Content-Security-Policy forbids inline scripts and styles, framing and third-party resources.
 - **Storage:** the SQLite file is created with `0600` permissions. The only outgoing calls are to the configured single

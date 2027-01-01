@@ -15,6 +15,7 @@ import { localDate } from './services/dates.ts';
 import { outboundFetch } from './outbound.ts';
 import { registerAuthRoutes } from './routes/auth.ts';
 import { registerMeetingRoutes } from './routes/meetings.ts';
+import { registerMinutesDraftRoutes } from './routes/minutes-draft.ts';
 import { registerAdminRoutes } from './routes/admin.ts';
 import { registerSsoRoutes } from './routes/sso.ts';
 import { registerSuiteTaskRoutes } from './routes/suite-tasks.ts';
@@ -160,6 +161,7 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
   await registerRouteLimits(app);
   await registerAuthRoutes(app, ctx);
   await registerMeetingRoutes(app, ctx);
+  await registerMinutesDraftRoutes(app, ctx);
   await registerAdminRoutes(app, ctx);
   await registerSsoRoutes(app, ctx);
   await registerSuiteTaskRoutes(app, ctx);

@@ -6,6 +6,15 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+### Added
+
+- **A meeting from draft minutes**: *Meetings → Import a draft* reads a file of draft minutes that AI Workflow Toolkit has
+  saved. Editors see the topics, decisions and action items first, correct them or leave some out, set the date if the file
+  has none, and get a planned meeting. Names are only texts: the page proposes a person with exactly the same name, and
+  nobody is connected without your choice. A draft becomes a meeting only once. No message is sent to anyone. The file is
+  described in [docs/minutes-draft.md](docs/minutes-draft.md).
+- The suite's export and import keep which draft a meeting was made from. Older files are read as before.
+
 ## [0.12.0] - 2027-01-01
 
 ### Added

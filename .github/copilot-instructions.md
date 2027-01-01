@@ -27,6 +27,8 @@ npm run licenses   # licenses of the production dependencies
 - **Between applications.** Tasks and room bookings go one way, by a person's action, with that person's own token and a
   stable `Idempotency-Key`, so that sending again never makes a second one. The meeting is saved even if the other app
   does not answer.
+- **Files.** The one file that can be imported is defined in `docs/minutes-draft.md` and written by `ai-workflow-toolkit`:
+  change the format in both together. Names in it are only texts; never connect one to a user without the person's choice.
 - **Outbound connections.** Every connection to another server goes through `server/src/outbound.ts` (the linter refuses
   `fetch` and the network modules elsewhere in `server/src`), so that `ISOLATED_MODE=true` stops them all. A new setting
   that makes the app connect goes into `OUTBOUND_SETTINGS` in `server/src/config.ts`, its feature is hidden in isolated

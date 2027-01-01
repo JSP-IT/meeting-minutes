@@ -1,6 +1,6 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router';
-import { CalendarDays, FileText, LayoutTemplate, Plus, Search } from 'lucide-react';
+import { CalendarDays, FileText, FileUp, LayoutTemplate, Plus, Search } from 'lucide-react';
 import { api, fieldErrors, qs } from '../api/client.ts';
 import type { MeetingDetail, MeetingSummary, Template } from '../api/types.ts';
 import { useAuth } from '../auth.tsx';
@@ -52,9 +52,14 @@ export function MeetingsPage() {
         subtitle={data ? t('meetings.count', { n: data.total }) : undefined}
         actions={
           canEdit && (
-            <Link to="/meetings/new" className="button button--primary">
-              <Plus size={18} aria-hidden="true" /> {t('meetings.new')}
-            </Link>
+            <>
+              <Link to="/meetings/import" className="button">
+                <FileUp size={18} aria-hidden="true" /> {t('importMinutes.link')}
+              </Link>
+              <Link to="/meetings/new" className="button button--primary">
+                <Plus size={18} aria-hidden="true" /> {t('meetings.new')}
+              </Link>
+            </>
           )
         }
       />
