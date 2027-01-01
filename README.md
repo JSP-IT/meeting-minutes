@@ -81,6 +81,8 @@ Everything runs on your own server with a single SQLite file. No external AI ser
 | Action items of a meeting | All action items |
 | ![New meeting from a template](docs/screenshots/new-meeting.png) | ![Templates in dark theme, Finnish](docs/screenshots/templates-dark-fi.png) |
 | New meeting from a template | Templates (dark theme, Finnish) |
+| ![Project and customer of a meeting below its details, with links to the other apps](docs/screenshots/meeting-references.png) | ![Dialog that lists projects of Project Management to choose from](docs/screenshots/choose-project.png) |
+| Project and customer of a meeting (with Business Suite) | Choosing the project (with Business Suite) |
 | ![Dashboard in dark theme, Finnish](docs/screenshots/dashboard-dark-fi.png) | ![Action items on a phone](docs/screenshots/mobile-actions.png) |
 | Dashboard (dark theme, Finnish) | Mobile |
 
@@ -705,7 +707,8 @@ npm run licenses   # production dependency license check
   installed Edge or Chrome through `playwright-core`). Give a second instance seeded with `--lang fi` (its own
   `DATABASE_PATH` and `PORT`) as a second address to also take the Finnish set into `docs/screenshots/fi/` with
   the same file names and the Finnish dark-theme images, for example
-  `node scripts/screenshots.mjs http://localhost:3000 http://localhost:3001`.
+  `node scripts/screenshots.mjs http://localhost:3000 http://localhost:3001`. The pictures of a meeting's
+  project and customer need no other apps: the script gives the browser invented answers in place of theirs.
 
 Contributions are welcome. See [CONTRIBUTING.md](CONTRIBUTING.md).
 
