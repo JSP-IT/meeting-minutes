@@ -6,6 +6,7 @@ import { Loading, PageHeader } from './components/ui.tsx';
 import { LoginPage, SetupPage } from './pages/AuthPages.tsx';
 import { DashboardPage } from './pages/DashboardPage.tsx';
 import { MeetingsPage, NewMeetingPage } from './pages/MeetingsPage.tsx';
+import { ImportMinutesPage } from './pages/ImportMinutesPage.tsx';
 import { MeetingPage } from './pages/MeetingPage.tsx';
 import { ActionsPage } from './pages/ActionsPage.tsx';
 import { TemplateEditPage, TemplatesPage } from './pages/TemplatesPage.tsx';
@@ -34,6 +35,7 @@ export function AppRoutes() {
         <Route path="/" element={<DashboardPage />} />
         <Route path="/meetings" element={<MeetingsPage />} />
         <Route path="/meetings/new" element={canEdit ? <NewMeetingPage /> : <Navigate to="/meetings" replace />} />
+        <Route path="/meetings/import" element={canEdit ? <ImportMinutesPage /> : <Navigate to="/meetings" replace />} />
         <Route path="/meetings/:id" element={<MeetingPage />} />
         <Route path="/actions" element={<ActionsPage />} />
         <Route path="/templates" element={<TemplatesPage />} />

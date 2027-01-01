@@ -55,6 +55,48 @@ const REFERENCES = {
 };
 const CUSTOMER = 'Kauppakeskus Pohjola';
 
+// Draft minutes for the picture of importing them (docs/minutes-draft.md). The responsible person is one of the sample
+// data's people, so that the page proposes a connection. Nothing is saved.
+const DRAFT = {
+  en: {
+    title: 'Window cleaning in June',
+    summary: 'The windows of the shopping centre are cleaned before the summer sale.',
+    topics: [
+      { title: 'Schedule', notes: 'The ground floor is cleaned before the shops open, the upper floors in the evenings.' },
+      { title: 'Lifting platform', notes: 'The platform has been reserved for three days.' },
+    ],
+    decisions: ['The work begins on Monday at 6 a.m.'],
+    actions: ['Tell the shops about the schedule', 'Check the safety equipment'],
+  },
+  fi: {
+    title: 'Kesäkuun ikkunanpesu',
+    summary: 'Kauppakeskuksen ikkunat pestään ennen kesäalennuksia.',
+    topics: [
+      { title: 'Aikataulu', notes: 'Katutaso pestään ennen kauppojen avaamista, ylemmät kerrokset iltaisin.' },
+      { title: 'Nostolava', notes: 'Nostolava on varattu kolmeksi päiväksi.' },
+    ],
+    decisions: ['Työ alkaa maanantaina kello 6.'],
+    actions: ['Kerro aikataulusta liikkeille', 'Tarkista turvavarusteet'],
+  },
+};
+
+/** The file of draft minutes in the sample data's language. `person` is responsible for the first action item. */
+function draftFile(lang, person, today) {
+  const { actions, ...texts } = DRAFT[lang];
+  const file = {
+    format: 'business-suite/meeting-minutes-draft',
+    version: 1,
+    source: 'ai-workflow-toolkit',
+    exportedAt: `${today}T09:30:00Z`,
+    id: 'screenshot',
+    ...texts,
+    date: today,
+    participants: [person],
+    actions: actions.map((title, i) => ({ title, assignee: i === 0 ? person : '', dueOn: null })),
+  };
+  return { name: 'draft-minutes.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(file)) };
+}
+
 /** Answers for the other apps: turns the two features on and gives the meeting `id` a project and a customer. */
 async function fakeReferences(page, lang, id) {
   const { projects, appName } = REFERENCES[lang];
@@ -160,6 +202,20 @@ async function takeSet(lang, base) {
     await shot(page, 'meeting-actions', `/meetings/${firstHeld}?tab=actions`);
     await shot(page, 'action-items', '/actions');
     await shot(page, 'new-meeting', '/meetings/new');
+
+    const { person, today } = await page.evaluate(async () => {
+      const get = async (path) => (await fetch(path)).json();
+      const [me, dashboard] = [await get('/api/me'), await get('/api/dashboard')];
+      return { person: me.name, today: dashboard.today };
+    });
+    await page.goto(`${base}/meetings/import`);
+    await page.locator('input[type=file]').setInputFiles(draftFile(lang, person, today));
+    await page.locator('.import-row').first().waitFor();
+    await page.waitForLoadState('networkidle');
+    await save(page, 'import-minutes');
+    // The end of the page: names as texts, the person that is proposed, and the button.
+    await page.evaluate(() => globalThis.scrollTo(0, globalThis.document.body.scrollHeight));
+    await save(page, 'import-minutes-people');
 
     await fakeReferences(page, lang, firstHeld);
     await page.goto(`${base}/meetings/${firstHeld}?tab=details`);

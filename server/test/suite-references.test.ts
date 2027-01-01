@@ -493,7 +493,7 @@ describe('export and import', () => {
       change(copy.data.meetings[0]!);
       return copy;
     };
-    const older = load(changed((row) => Object.keys(fields).forEach((k) => delete row[k])));
+    const older = load(changed((row) => [...Object.keys(fields), 'sourceApp', 'sourceId'].forEach((k) => delete row[k])));
     expect(older.prepare('SELECT title, project_id, customer_id FROM meetings').get()).toEqual({ title: 'Kick-off', project_id: '', customer_id: '' });
     for (const [field, value] of [['projectId', ''], ['projectName', ''], ['projectUrl', 'javascript:alert(1)'], ['customerApp', ''], ['customerId', 'not an id'], ['customerBusinessId', 'x'.repeat(51)]] as const)
       expect(() => load(changed((row) => (row[field] = value))), field).toThrow();

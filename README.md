@@ -54,6 +54,9 @@ Everything runs on your own server with a single SQLite file. No external AI ser
 - **Search and filters**: find meetings by title, location, agenda, minutes, decisions or participant names, and
   filter by status, date range and archive state.
 - **Templates**: reusable agendas for recurring meetings (weekly team meeting, board meeting, steering group…).
+- **Meetings from draft minutes**: import the draft that
+  [AI Workflow Toolkit](https://github.com/JSP-IT/ai-workflow-toolkit) has saved in a file. See it first, correct it, and
+  connect the names to people of the app yourself. See [A meeting from draft minutes](#a-meeting-from-draft-minutes).
 - **Exports**: professional PDF minutes (A4, page numbers, organization name) and Markdown, in Finnish or English.
 - **Dashboard**: upcoming meetings for the next two weeks, open, overdue and due-soon action items, your own
   action items and the latest decisions.
@@ -160,6 +163,26 @@ A typical meeting from start to finish:
 8. **Next meeting.** *Duplicate* copies the agenda and participant list (not the minutes, decisions or actions) to a
    new planned meeting.
 
+### A meeting from draft minutes
+
+AI Workflow Toolkit, a separate application, can write draft minutes from notes with a language model. This app does not
+use a language model: it only reads the file.
+
+1. Bring the file of draft minutes to your computer.
+2. Open *Meetings → Import a draft* and choose the file. The page shows the topics, decisions, action items and participants.
+   Nothing has been saved yet.
+3. Compare the draft with your own notes. Correct the texts, and clear the box of anything that should be left out. Choose the
+   day of the meeting if the file does not tell it.
+4. Connect the names to people who use the app, if you want. Somebody with exactly the same name is proposed, but nobody is
+   connected without your choice. Other names stay as texts.
+5. Press **Create the meeting**. You get a planned meeting and go on as with any other: mark the attendance, and set the
+   status to *Held* when the minutes are ready.
+
+Nobody gets a message about the import. A person you connect sees the action items in their own list, as when you add them
+by hand. The same draft is not imported twice: the page shows the meeting that was made of it. The file and the rules:
+[docs/minutes-draft.md](docs/minutes-draft.md). To try it, use the
+[example file](docs/examples/ai-workflow-toolkit-minutes-draft.json).
+
 ### Using the API
 
 The web client uses a JSON API that you can also script against. Sign in to get a session cookie; every
@@ -229,7 +252,7 @@ With `ISOLATED_MODE=true` the app opens no connection to any other server, whate
   ```
 
   The others get their passwords from that administrator under *Users*.
-- **What stays.** Everything else. Tasks, rooms, topics, projects and customers that were linked earlier keep their links and last known
+- **What stays.** Everything else, also importing [draft minutes](#a-meeting-from-draft-minutes) from a file. Tasks, rooms, topics, projects and customers that were linked earlier keep their links and last known
   status. A booked room does not follow its meeting in this mode, and nothing is sent later: change or cancel the booking
   in Office Booking.
 - **A typing error stops the start.** The value is `true` or `false`; anything else is refused, so that an installation
@@ -276,7 +299,8 @@ modes work in the whole suite: [operating modes](https://github.com/JSP-IT/jsp-b
 
 ## Integrations with other JSP-IT applications
 
-Every integration is optional, and its buttons appear only when its setting is given and single sign-on is on.
+Every integration is optional. The buttons of those that connect to another app appear only when the setting is given and
+single sign-on is on. A file needs neither.
 
 | Application | Integration | Data exchanged | Requirements |
 | --- | --- | --- | --- |
@@ -290,14 +314,19 @@ Every integration is optional, and its buttons appear only when its setting is g
 | Business Suite | **Dashboard**, from this app | The person's counts, meetings and action items of the day, and notifications | Single sign-on |
 | Business Suite | [**Bell and messages**](#notifications-and-messages-in-the-suite), to this app | Number of unread notifications, and the administrators' messages | `SUITE_URL` |
 | Business Suite | **Example data, [export and import](#moving-to-another-suite-installation)**, both ways | Example records; all of the app's own data as one JSON document | Single sign-on, administrator |
+| [AI Workflow Toolkit](https://github.com/JSP-IT/ai-workflow-toolkit) (outside Business Suite) | [**Draft minutes**](#a-meeting-from-draft-minutes), to this app as a file | The meeting's title, date and summary, the participants' names, topics, decisions, and action items with a name and a deadline. Nothing goes back. | A version of AI Workflow Toolkit that saves the [file](docs/minutes-draft.md). No connection, single sign-on or setting. |
 
-**Files:** minutes as PDF and Markdown, for any program. There is no file import in the app.
+**Files:** minutes as PDF and Markdown, for any program. One file can be imported in the app: the
+[draft minutes of AI Workflow Toolkit](docs/minutes-draft.md).
 
 **An action item becomes a checklist.** "Order new first aid kits" is sent to Business Checklists for Jari. He completes it
 there, and the action item shows **Done** the next time an editor opens it.
 
 **A meeting gets a room.** The meeting is on Tuesday at 10–11. **Book a room** shows which rooms are free then. When the
 meeting moves to 13, the booking moves too, or the page says why it could not.
+
+**Notes become minutes.** After a production meeting the notes are turned into draft minutes in AI Workflow Toolkit and saved
+in a file. The secretary imports it here, corrects one decision, leaves out a topic and connects Mikko's action item to him.
 
 **A deadline gets on the agenda.** A maintenance contract ends next month. **Add from other apps** offers it from Contract
 Reminder, and the topic on the agenda links to the contract.
@@ -633,12 +662,12 @@ meeting-minutes/
 │   ├── src/export/    PDF and Markdown renderers
 │   └── test/          Unit and integration tests
 ├── scripts/           License check, screenshots, build helpers
-└── docs/              API reference, dependency licenses, screenshots
+└── docs/              API reference, draft minutes file, dependency licenses, screenshots
 ```
 
 **Data model:** `meetings` have `agenda_items`, `participants`, `decisions` and `action_items`. Decisions and
 action items can point to an agenda item; an agenda item added from another app keeps that app and the item's id and
-link; `action_item_tasks` records where an action item was sent as a task, and `meeting_bookings` a meeting's room
+link; a meeting made from draft minutes keeps the application and the draft's id; `action_item_tasks` records where an action item was sent as a task, and `meeting_bookings` a meeting's room
 booking in Office Booking.
 `templates` have `template_agenda_items`. `users` and `sessions` handle sign-in; `settings` holds the organization
 name. Whether an action item is overdue is computed from its deadline
@@ -708,7 +737,8 @@ npm run licenses   # production dependency license check
   `DATABASE_PATH` and `PORT`) as a second address to also take the Finnish set into `docs/screenshots/fi/` with
   the same file names and the Finnish dark-theme images, for example
   `node scripts/screenshots.mjs http://localhost:3000 http://localhost:3001`. The pictures of a meeting's
-  project and customer need no other apps: the script gives the browser invented answers in place of theirs.
+  project and customer need no other apps: the script gives the browser invented answers in place of theirs. The picture of
+  importing draft minutes uses a file that the script makes, and nothing is saved.
 
 Contributions are welcome. See [CONTRIBUTING.md](CONTRIBUTING.md).
 

@@ -3,7 +3,7 @@ import { MIN_PASSWORD_LENGTH } from './auth/password.ts';
 import { daysBetween, isTimeZone } from './services/dates.ts';
 
 /** Trimmed text with a maximum length. Control characters other than tab/newline are rejected. */
-const text = (max: number) =>
+export const text = (max: number) =>
   z
     .string()
     .max(max * 2) // pre-trim guard
@@ -15,6 +15,9 @@ const text = (max: number) =>
         .refine((s) => !/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/.test(s), 'Contains control characters'),
     );
 const requiredText = (max: number) => text(max).pipe(z.string().min(1, 'Required'));
+/** One line of text: line breaks and repeated spaces become one space. */
+const line = (max: number) => text(max).transform((s) => s.replace(/\s+/g, ' '));
+const requiredLine = (max: number) => line(max).pipe(z.string().min(1, 'Required'));
 
 export const isoDate = z
   .string()
@@ -281,6 +284,41 @@ export const actionPatchBody = z.object({
   dueDate: isoDate.nullable().optional(),
   status: actionStatus.optional(),
   agendaItemId: id.nullable().optional(),
+});
+
+/** The fields of a minutes draft, with the limits of its file (docs/minutes-draft.md). */
+export const draftFields = {
+  title: requiredLine(200),
+  summary: text(4000),
+  person: requiredLine(120),
+  topicTitle: requiredLine(200),
+  topicNotes: text(8000),
+  decision: requiredText(1000),
+  actionTitle: requiredLine(300),
+  assignee: line(120),
+};
+/** The most participants, and the most topics, decisions and action items of a draft. */
+export const MAX_DRAFT_PEOPLE = 100;
+export const MAX_DRAFT_ROWS = 50;
+
+/** A file of a minutes draft as the browser read it. `lang` is the language of the page, for the refusals. */
+export const draftPreviewBody = z.object({ file: z.unknown(), lang: locale.optional() });
+
+/** The same file with the meeting as the person left it. Only the user ids connect a name to a person of the app. */
+export const draftImportBody = draftPreviewBody.extend({
+  meeting: z
+    .object({
+      title: draftFields.title,
+      meetingDate: isoDate,
+      summary: draftFields.summary,
+      participants: z.array(z.object({ name: draftFields.person, userId: id.nullable() })).max(MAX_DRAFT_PEOPLE),
+      topics: z.array(z.object({ title: draftFields.topicTitle, notes: draftFields.topicNotes })).max(MAX_DRAFT_ROWS),
+      decisions: z.array(z.object({ text: draftFields.decision })).max(MAX_DRAFT_ROWS),
+      actions: z
+        .array(z.object({ title: draftFields.actionTitle, assigneeName: draftFields.assignee, assigneeUserId: id.nullable(), dueDate: isoDate.nullable() }))
+        .max(MAX_DRAFT_ROWS),
+    })
+    .refine((m) => m.topics.length + m.decisions.length + m.actions.length > 0, 'At least one topic, decision or action item'),
 });
 
 export const actionsQuery = z.object({

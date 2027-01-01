@@ -119,10 +119,14 @@ const ROWS = {
       customerName: str(200).default(''),
       customerBusinessId: str(50).default(''),
       customerUrl: suiteLink,
+      // The file of another application the meeting was made from (older documents have none).
+      sourceApp: suiteApp,
+      sourceId: suiteRecord,
     })
     .refine((m) => !m.startTime || !m.endTime || m.endTime > m.startTime, { message: 'End time must be after start time', path: ['endTime'] })
     .refine((m) => wholeReference(m.projectApp, m.projectId, m.projectName, m.projectUrl), { message: WHOLE_REFERENCE, path: ['projectId'] })
-    .refine((m) => wholeReference(m.customerApp, m.customerId, m.customerName, m.customerUrl + m.customerBusinessId), { message: WHOLE_REFERENCE, path: ['customerId'] }),
+    .refine((m) => wholeReference(m.customerApp, m.customerId, m.customerName, m.customerUrl + m.customerBusinessId), { message: WHOLE_REFERENCE, path: ['customerId'] })
+    .refine((m) => (m.sourceApp === '') === (m.sourceId === ''), { message: 'A source needs both the app and the id', path: ['sourceId'] }),
   participants: z.object({
     id: rowId,
     meetingId: rowId,
@@ -277,6 +281,8 @@ const TABLES: { key: TableKey; table: string; order: string; keyOf: (row: Row) =
       { col: 'customer_name', key: 'customerName' },
       { col: 'customer_business_id', key: 'customerBusinessId' },
       { col: 'customer_url', key: 'customerUrl' },
+      { col: 'source_app', key: 'sourceApp' },
+      { col: 'source_id', key: 'sourceId' },
     ],
   },
   {
@@ -611,6 +617,14 @@ function checkReferences(doc: z.output<typeof documentSchema>): void {
         if (f.ref && !keys[f.ref].has(String(v))) throw invalid(`document.data.${t.key}.${i}.${f.key}: No ${f.ref} with id ${String(v)}`);
       }
     }
+  }
+  // A draft of another application is a meeting at most once.
+  const drafts = new Set<string>();
+  for (const [i, m] of data.meetings.entries()) {
+    if (m.sourceApp === '') continue;
+    const key = `${m.sourceApp as string} ${m.sourceId as string}`;
+    if (drafts.has(key)) throw invalid(`document.data.meetings.${i}.sourceId: The draft is a meeting twice`);
+    drafts.add(key);
   }
   // The same item of another app is on a meeting's agenda at most once.
   const sources = new Set<string>();

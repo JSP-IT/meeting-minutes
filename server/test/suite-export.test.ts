@@ -1,4 +1,5 @@
 // The Business Suite export and import endpoints (/api/suite/export, /api/suite/import).
+import { readFileSync } from 'node:fs';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { ADMIN, Client, makeApp, setupAdmin, userClient, type TestApp } from './helpers.ts';
 import { person, startProvider, type FakeProvider } from './oidc-provider.ts';
@@ -8,6 +9,7 @@ import { hashPassword, hasPassword } from '../src/auth/password.ts';
 const CLIENT_ID = 'meeting-minutes';
 const TODAY = '2026-06-10';
 const FORMAT = 'meeting-minutes-suite-export';
+const DRAFT = JSON.parse(readFileSync(new URL('../../docs/examples/ai-workflow-toolkit-minutes-draft.json', import.meta.url), 'utf8')) as unknown;
 const EXPORT_ID = '5b0c7c9e-2f4e-4a51-9d1c-7f0b8c4a2e11';
 
 let provider: FakeProvider;
@@ -134,6 +136,13 @@ async function filledApp() {
   const planned = (await admin.post('/api/meetings', { title: 'Board meeting', meetingDate: '2026-06-20' })).json() as { id: number };
   expect((await admin.post(`/api/meetings/${planned.id}/archive`)).statusCode).toBe(200);
 
+  // A meeting made from a file of draft minutes.
+  const imported = await editor.post('/api/minutes-draft/import', {
+    file: DRAFT,
+    meeting: { title: 'Production meeting', meetingDate: '2026-06-05', summary: '', participants: [], topics: [{ title: 'New packing line', notes: '' }], decisions: [], actions: [] },
+  });
+  expect(imported.statusCode, imported.body).toBe(201);
+
   // Demo data, and real records that refer to it.
   expect((await call(t, 'POST', '/api/suite/demo', await adminToken())).statusCode).toBe(200);
   const maija = (t.db.prepare("SELECT id FROM users WHERE demo = 1 AND name = 'Maija Virtanen'").get() as { id: number }).id;
@@ -181,7 +190,7 @@ describe('suite export and import', () => {
 
     expect(doc).toMatchObject({ contract: 1, app: CLIENT_ID, format: FORMAT, formatVersion: 1, appVersion: '0.12.0' });
     expect(Date.parse(doc.exportedAt)).toBe(source.clock.now.getTime());
-    expect(doc.counts).toEqual({ templates: 1, meetings: 3, decisions: 2, actionItems: 3 });
+    expect(doc.counts).toEqual({ templates: 1, meetings: 4, decisions: 2, actionItems: 3 });
     expect(doc.data.settings).toEqual({ organizationName: ADMIN.organizationName });
     // Every non-demo user, by email address, with their own settings; never a password or a subject.
     expect(doc.users.map((u) => u.email)).toEqual(['admin@example.com', 'editor@example.com', 'leaver@example.com']);
@@ -190,7 +199,7 @@ describe('suite export and import', () => {
     const text = JSON.stringify(doc);
     expect(text).not.toMatch(/demo\.invalid|scrypt|"sub-admin"|password|provider|Real action in a demo meeting/);
     // References to demo data are left out; the name copies stay.
-    const meetings = doc.data.meetings as { id: number; templateId: number | null; createdBy: string | null; archivedAt: string | null }[];
+    const meetings = doc.data.meetings as { id: number; templateId: number | null; createdBy: string | null; archivedAt: string | null; sourceApp: string }[];
     expect(meetings.find((m) => m.id === ofDemo)).toMatchObject({ templateId: null, createdBy: 'u1' });
     const actions = doc.data.actionItems as { id: number; assignee: string | null; assigneeName: string }[];
     expect(actions.find((a) => a.id === demoAssigned)).toMatchObject({ assignee: null, assigneeName: 'Maija Virtanen' });
@@ -266,6 +275,10 @@ describe('suite export and import', () => {
     const maxId = Math.max(...meetings.map((m) => m.id));
     const added = (await admin.post('/api/meetings', { title: 'After the move', meetingDate: '2026-06-30' })).json() as { id: number };
     expect(added.id).toBeGreaterThan(maxId);
+    // The draft that one of them was made from is recognised after the move.
+    const draft = meetings.find((m) => m.sourceApp !== '')!;
+    expect(draft).toMatchObject({ title: 'Production meeting', sourceApp: 'ai-workflow-toolkit', sourceId: '01a2d2ae-24a3-7e3a-a608-aedf9b08b2d4' });
+    expect((await admin.post('/api/minutes-draft/preview', { file: DRAFT })).json()).toMatchObject({ imported: { id: draft.id, title: 'Production meeting' } });
     const action = (await admin.post(`/api/meetings/${added.id}/actions`, { title: 'New action' })).json() as { id: number };
     expect(action.id).toBeGreaterThan(Math.max(...actions.map((a) => a.id)));
     const weekly = (await admin.get(`/api/meetings/${meetings[0]!.id}`)).json() as { actions: { sentTasks?: unknown[] }[] };
@@ -320,6 +333,8 @@ describe('suite export and import', () => {
       ['an agenda item of another meeting', (d) => ((d.data.decisions![1] as { agendaItemId: number }).agendaItemId = (d.data.agendaItems![0] as { id: number }).id + 1000), /decisions\.1\.agendaItemId/],
       ['a task address that is not http', (d) => ((d.data.actionItemTasks![0] as { taskUrl: string }).taskUrl = 'javascript:alert(1)'), /actionItemTasks\.0\.taskUrl/],
       ['an unknown task status', (d) => ((d.data.actionItemTasks![0] as { taskStatus: string }).taskStatus = 'lost'), /actionItemTasks\.0\.taskStatus/],
+      ['a draft without its id', (d) => ((d.data.meetings![0] as { sourceApp: string }).sourceApp = 'ai-workflow-toolkit'), /meetings\.0\.sourceId: A source needs both/],
+      ['a draft that is a meeting twice', (d) => d.data.meetings!.forEach((m) => Object.assign(m, { sourceApp: 'ai-workflow-toolkit', sourceId: 'x' })), /meetings\.1\.sourceId: The draft is a meeting twice/],
       ['a missing table', (d) => delete (d.data as Record<string, unknown>).actionItemTasks, /data\.actionItemTasks/],
     ];
     for (const [what, change, detail] of broken) {

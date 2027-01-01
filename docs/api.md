@@ -295,7 +295,7 @@ otherwise).
 |---|---|
 | `templates` | `id`, `name`, `description`, `defaultTitle`, `defaultLocation`, `durationMinutes`, `createdAt`, `updatedAt` |
 | `templateAgendaItems` | `id`, `templateId`, `position`, `title`, `durationMinutes` |
-| `meetings` | `id`, `title`, `meetingDate`, `startTime`, `endTime`, `location`, `description`, `notes`, `status`, `archivedAt`, `templateId`, `createdBy`, `createdAt`, `updatedAt`, `projectApp`, `projectId`, `projectName`, `projectUrl`, `customerApp`, `customerId`, `customerName`, `customerBusinessId`, `customerUrl`: the project and customer fields are `""` when there is none (see [The project and the customer of a meeting](#the-project-and-the-customer-of-a-meeting)); a document from version 0.11.0 or earlier has none of them |
+| `meetings` | `id`, `title`, `meetingDate`, `startTime`, `endTime`, `location`, `description`, `notes`, `status`, `archivedAt`, `templateId`, `createdBy`, `createdAt`, `updatedAt`, `projectApp`, `projectId`, `projectName`, `projectUrl`, `customerApp`, `customerId`, `customerName`, `customerBusinessId`, `customerUrl`, `sourceApp`, `sourceId`: the project and customer fields are `""` when there is none (see [The project and the customer of a meeting](#the-project-and-the-customer-of-a-meeting)); a document from version 0.11.0 or earlier has none of them; the source is the application and the id of the [draft](#a-meeting-from-draft-minutes) the meeting was made from, `""` for other meetings, and older documents do not have it |
 | `participants` | `id`, `meetingId`, `position`, `name`, `email`, `role`, `attendance`, `user` |
 | `agendaItems` | `id`, `meetingId`, `position`, `title`, `presenter`, `durationMinutes`, `notes`, `sourceApp`, `sourceAppName`, `sourceItemId`, `sourceUrl`: the source fields are `""` for a topic not taken from another app (see [Agenda topics](#agenda-topics-from-other-apps)); a document from version 0.8.0 or earlier has none of them |
 | `decisions` | `id`, `meetingId`, `agendaItemId`, `position`, `text`, `createdAt` |
@@ -394,6 +394,48 @@ The list endpoints for agenda items, participants and decisions replace the whol
 items with an `id` are updated, items without are added, and missing ones are deleted.
 
 `attendance` is one of `invited`, `present`, `absent`, `excused`.
+
+### A meeting from draft minutes
+
+Reads the [file of draft minutes](minutes-draft.md) that AI Workflow Toolkit saves. No setting is needed, and the routes work
+in isolated mode.
+
+| Method | Path | Role | Description |
+|---|---|---|---|
+| POST | `/api/minutes-draft/preview` | E | `{ file, lang? }`, where `file` is the content of the file as JSON and `lang` (`en` or `fi`, default the user's) the language of the refusals. Saves nothing. Returns `{ draft, imported }`. |
+| POST | `/api/minutes-draft/import` | E | `{ file, lang?, meeting }`. Makes one planned meeting of `meeting`, all or nothing. `201` with the meeting, as `GET /api/meetings/:id` gives it. |
+
+`draft` has `title`, `date` (or `null`), `summary`, `participants` (names), `topics` (`{ title, notes }`), `decisions` (texts) and
+`actions` (`{ title, assignee, dueOn }`) from the file. `imported` is `{ id, title, meetingDate }` of the meeting that was made of the
+same draft earlier, or `null`.
+
+`meeting` is what the person has left of the draft, with the same limits as the file:
+
+```json
+{
+  "title": "Production meeting",
+  "meetingDate": "2027-01-14",
+  "summary": "The new packing line was taken into use.",
+  "participants": [{ "name": "Aino Example", "userId": null }, { "name": "Mikko Example", "userId": 4 }],
+  "topics": [{ "title": "New packing line", "notes": "It handled 1,200 parcels on the first day." }],
+  "decisions": [{ "text": "The evening shift is decided next week." }],
+  "actions": [{ "title": "Ask for the order numbers", "assigneeName": "Mikko Example", "assigneeUserId": 4, "dueDate": "2027-01-20" }]
+}
+```
+
+A name is connected to a user only by `userId` or `assigneeUserId`, and the user's own name and email address are then used. The
+same user is a participant only once.
+
+| Status | `error` | When |
+|---|---|---|
+| `400` | `unsupported_format` | Another kind of file, or from another application |
+| `400` | `unsupported_version` | The file's `version` is newer than this app knows |
+| `400` | `invalid_file` | There is no valid `version` |
+| `400` | `invalid_draft` | Something is wrong in the file; `message` tells what, in the language `lang` |
+| `400` | `validation` | Something is wrong in `meeting`, with `issues` such as `meeting.topics.0.title` |
+| `409` | `already_imported` | The draft is a meeting already (import only) |
+| `409` | `conflict` | A chosen user does not exist or is disabled |
+| `413` | `bad_request` | The file is larger than 1 MB, or the import larger than 4 MB |
 
 ## Action items
 
