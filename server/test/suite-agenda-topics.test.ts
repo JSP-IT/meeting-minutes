@@ -340,6 +340,17 @@ describe('untrusted answers', () => {
     expect(appOrigins('http://contracts:8080', 'contract-reminder', 'http://localhost:3000')).toEqual(['http://contracts:8080']);
     expect(appOrigins('http://contracts:8080', 'contract-reminder', 'http://meetings.example.com:8443')).toEqual(['http://contracts:8080', 'http://contracts.example.com:8443']);
   });
+
+  it('expects the same beginning in the names of the other apps as in its own', () => {
+    const origins = appOrigins('http://contracts:8080', 'contract-reminder', 'https://acme-meetings.example.com');
+    expect(origins).toEqual(['http://contracts:8080', 'https://contracts.example.com', 'https://acme-contracts.example.com']);
+    expect(itemLink('https://acme-contracts.example.com/contracts/5', origins)).toBe('https://acme-contracts.example.com/contracts/5');
+    expect(itemLink('https://other-contracts.example.com/contracts/5', origins)).toBeNull();
+    expect(itemLink('https://acme-documents.example.com/documents/5', origins)).toBeNull();
+    expect(appOrigins('http://contracts:8080', 'contract-reminder', 'https://a-b-meetings.example.com:8443')).toContain('https://a-b-contracts.example.com:8443');
+    // A name that only looks like it has the app's own name at its end.
+    expect(appOrigins('http://contracts:8080', 'contract-reminder', 'https://allmeetings.example.com')).toEqual(['http://contracts:8080', 'https://contracts.example.com']);
+  });
 });
 
 describe('the upcoming items of the other apps', () => {

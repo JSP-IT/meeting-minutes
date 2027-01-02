@@ -599,7 +599,7 @@ other app's name) linking to the item in its app.
 - **Untrusted answers.** The answers are checked for their shape, types and lengths, their text is shown as plain
   text, and a link is kept only when it is `http` or `https` and points to the app's own address: its address in
   `SUITE_AGENDA_URLS`, or its host name in the suite next to this app's public address (`contracts.example.com` next
-  to `meetings.example.com`). A topic whose link was not kept shows the app's name without a link.
+  to `meetings.example.com`, or `acme-contracts.example.com` next to `acme-meetings.example.com`). A topic whose link was not kept shows the app's name without a link.
 - **Moving.** The suite's export and import keep each topic's source and move its link to the app's new address. The
   example data has one topic from Contract Reminder. It links to the example contract there when the suite has given the
   address (`PUT /api/suite/demo/links`), and works without that app too. See the
