@@ -6,6 +6,8 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+## [0.13.1] - 2027-01-02
+
 ### Fixed
 
 - Links to the other apps also work when the addresses of the apps have a common beginning, such as
@@ -326,7 +328,8 @@ First release.
 - Unit, integration and component tests; GitHub Actions CI with lint, type check, tests, build, license check,
   dependency audit and Docker smoke test; tag-triggered release workflow.
 
-[Unreleased]: https://github.com/JSP-IT/meeting-minutes/compare/v0.13.0...HEAD
+[Unreleased]: https://github.com/JSP-IT/meeting-minutes/compare/v0.13.1...HEAD
+[0.13.1]: https://github.com/JSP-IT/meeting-minutes/compare/v0.13.0...v0.13.1
 [0.13.0]: https://github.com/JSP-IT/meeting-minutes/compare/v0.12.0...v0.13.0
 [0.12.0]: https://github.com/JSP-IT/meeting-minutes/compare/v0.11.0...v0.12.0
 [0.11.0]: https://github.com/JSP-IT/meeting-minutes/compare/v0.10.3...v0.11.0

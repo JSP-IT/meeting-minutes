@@ -268,7 +268,7 @@ otherwise).
   "app": "meeting-minutes",
   "format": "meeting-minutes-suite-export",
   "formatVersion": 1,
-  "appVersion": "0.13.0",
+  "appVersion": "0.13.1",
   "exportedAt": "2026-12-08T10:15:00.000Z",
   "users": [
     { "ref": "u1", "email": "maija@example.com", "name": "Maija Virtanen", "active": true, "prefs": { "locale": "fi" } }
