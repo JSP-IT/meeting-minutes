@@ -6,6 +6,11 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+### Fixed
+
+- Links to the other apps also work when the addresses of the apps have a common beginning, such as
+  `acme-meetings.example.com` and `acme-contracts.example.com`. They were left out before.
+
 ## [0.13.0] - 2027-01-01
 
 ### Added

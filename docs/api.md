@@ -636,7 +636,8 @@ in the list.
   control characters become spaces); other items, and a second item with the same id, are left out.
 - `url` is kept only when it is `http` or `https`, without a user name, at most 500 characters, and under the app's
   address: its address in `SUITE_AGENDA_URLS`, or for a suite app its own host name next to this app's
-  `PUBLIC_URL` (`https://contracts.example.com` next to `https://meetings.example.com`). Otherwise it is `null`.
+  `PUBLIC_URL` (`https://contracts.example.com` next to `https://meetings.example.com`, or
+  `https://acme-contracts.example.com` next to `https://acme-meetings.example.com`). Otherwise it is `null`.
 - `added` is `true` when the meeting has the item as a topic already.
 
 `POST /api/meetings/:id/agenda/suite-items` asks the picked items' apps again and makes each topic of what the app
